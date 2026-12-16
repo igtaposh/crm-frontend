@@ -1,0 +1,58 @@
+@import "tailwindcss";
+@plugin "../constraints/colors.ts";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  --font-sans: "Inter Variable", sans-serif;
+  --color-primary: var(--primary);
+  --color-primary-hover: var(--primary_hover);
+  --color-secondary: var(--secondary);
+  --color-muted: var(--text_secondary);
+  --color-ink: var(--text);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-active: var(--sidebar_active);
+  --color-sidebar-text: var(--sidebar_text);
+  --color-panel: var(--surface);
+  --color-soft: var(--surface_secondary);
+  --color-line: var(--border);
+  --color-danger: var(--error);
+  --color-info: var(--info);
+  --color-success: var(--success);
+  --color-warning: var(--warning);
+  --color-canvas: var(--background);
+}
+
+@theme {
+  --animate-appear: appear 200ms ease-out;
+  --animate-slide-in: slide-in 220ms ease-out;
+
+  @keyframes appear {
+    from {
+      opacity: 0;
+      transform: translateY(5px);
+    }
+  }
+  @keyframes slide-in {
+    from {
+      transform: translateX(100%);
+    }
+  }
+}
+
+@layer base {
+  button:enabled {
+    cursor: pointer;
+  }
+  svg {
+    flex-shrink: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0s;
+    animation-duration: 0s;
+  }
+}
