@@ -6,48 +6,22 @@ import Button from "./Button";
 import ErrorMessage from "./Error";
 import Input from "./Input";
 import OrderedList from "./OrderedList";
+import RecordSelect from "./RecordSelect";
 
-class ImageUploadError extends Error {}
+import {
+  ImageUploadError,
+  type ImagePurpose,
+  uploadImage,
+  validImage,
+} from "@/api/image_upload";
 
-async function uploadImageToCloudinary(file: File) {
-  const cloudName = process.env.NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME;
-  const uploadPreset = process.env.NEXT_PUBLIC_CLOUDINARY_UPLOAD_PRESET;
-  if (!cloudName || !uploadPreset)
-    throw new ImageUploadError("Cloudinary image upload is not configured.");
-
-  const form = new FormData();
-  form.append("file", file);
-  form.append("upload_preset", uploadPreset);
-  const response = await fetch(
-    `https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/image/upload`,
-    { method: "POST", body: form },
-  );
-  const result: unknown = await response.json();
-  const payload =
-    result && typeof result === "object"
-      ? (result as Record<string, unknown>)
-      : {};
-  const uploadError =
-    payload.error && typeof payload.error === "object"
-      ? (payload.error as Record<string, unknown>)
-      : {};
-  if (!response.ok)
-    throw new ImageUploadError(
-      typeof uploadError.message === "string"
-        ? uploadError.message
-        : "Cloudinary could not upload the selected image.",
-    );
-  if (typeof payload.secure_url !== "string")
-    throw new ImageUploadError("Cloudinary did not return an image URL.");
-  return payload.secure_url;
-}
+type UploadedImage = Awaited<ReturnType<typeof uploadImage>>;
 
 type GalleryImage = {
   id: number;
   url: string;
   file: File | null;
   preview: string;
-  uploadedUrl: string;
 };
 
 function normalizeImageUrls(value: unknown) {
@@ -62,6 +36,17 @@ function normalizeImageUrls(value: unknown) {
     .filter(Boolean);
 }
 
+function relationId(value: unknown) {
+  if (typeof value === "string" || typeof value === "number")
+    return String(value);
+  if (value && typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    const id = record.destination_id ?? record.id;
+    return typeof id === "string" || typeof id === "number" ? String(id) : "";
+  }
+  return "";
+}
+
 export type Field = {
   name: string;
   required?: boolean;
@@ -71,6 +56,7 @@ export type Field = {
 };
 export default function RecordForm({
   fields,
+  imagePurpose,
   initial = {},
   options = {},
   save,
@@ -78,6 +64,7 @@ export default function RecordForm({
   children,
 }: {
   fields: Field[];
+  imagePurpose?: ImagePurpose;
   initial?: Row;
   options?: Record<string, Row[]>;
   save: (data: Row) => Promise<void>;
@@ -86,11 +73,14 @@ export default function RecordForm({
 }) {
   const [busy, setBusy] = useState(false),
     [error, setError] = useState("");
+  const [selectedValues, setSelectedValues] = useState<Record<string, string>>(
+    {},
+  );
   const coverImageInput = useRef<HTMLInputElement>(null);
   const [coverImageFile, setCoverImageFile] = useState<File | null>(null);
   const [coverImagePreview, setCoverImagePreview] = useState("");
   const [coverImageRemoved, setCoverImageRemoved] = useState(false);
-  const [uploadedCoverImageUrl, setUploadedCoverImageUrl] = useState("");
+  const uploads = useRef(new WeakMap<File, UploadedImage>());
   const galleryFileInputs = useRef(new Map<number, HTMLInputElement>());
   const galleryPreviewUrls = useRef(new Set<string>());
   const nextGalleryImageId = useRef(0);
@@ -101,7 +91,6 @@ export default function RecordForm({
       url,
       file: null,
       preview: url,
-      uploadedUrl: "",
     }));
     return images.length
       ? images
@@ -111,7 +100,6 @@ export default function RecordForm({
             url: "",
             file: null,
             preview: "",
-            uploadedUrl: "",
           },
         ];
   });
@@ -142,12 +130,18 @@ export default function RecordForm({
       data: Row = {};
     for (const { name, type, required } of fields) {
       const value = String(form.get(name) ?? "");
+      if (
+        required &&
+        ["branch_id", "destinations", "vendor", "operator"].includes(name) &&
+        !value
+      ) {
+        setError(`Please select ${label(name)}`);
+        return;
+      }
       if (name === "cover_image_link")
         data[name] = coverImageRemoved ? "" : initial[name] || "";
       else if (name === "images_link")
-        data[name] = galleryImages
-          .map((image) => image.uploadedUrl || image.url)
-          .filter(Boolean);
+        data[name] = galleryImages.map((image) => image.url).filter(Boolean);
       else if (name === "destination_ids") data[name] = destinations;
       else if (name === "hotel_ids") data[name] = hotels;
       else if (name === "permissions") data[name] = permissions;
@@ -192,32 +186,40 @@ export default function RecordForm({
     setBusy(true);
     setError("");
     try {
-      if (coverImageFile) {
-        const imageUrl =
-          uploadedCoverImageUrl ||
-          (await uploadImageToCloudinary(coverImageFile));
-        setUploadedCoverImageUrl(imageUrl);
-        data.cover_image_link = imageUrl;
-      }
-      if (fields.some((field) => field.name === "images_link")) {
-        const imageUrls: string[] = [];
-        for (const image of galleryImages) {
-          if (image.file) {
-            const imageUrl =
-              image.uploadedUrl || (await uploadImageToCloudinary(image.file));
-            imageUrls.push(imageUrl);
-            if (imageUrl !== image.uploadedUrl)
-              setGalleryImages((current) =>
-                current.map((item) =>
-                  item.id === image.id
-                    ? { ...item, uploadedUrl: imageUrl }
-                    : item,
-                ),
-              );
-          } else if (image.url) imageUrls.push(image.url);
+      if (
+        galleryImages.filter((image) => image.file).length +
+          Number(!!coverImageFile) >
+        21
+      )
+        throw new ImageUploadError("Upload up to 21 new images per save.");
+      const proofs: UploadedImage["proof"][] = [];
+      async function upload(file: File) {
+        if (!imagePurpose) throw new ImageUploadError("Missing image purpose.");
+        let image = uploads.current.get(file);
+        if (!image || image.expires <= Date.now()) {
+          image = await uploadImage(file, imagePurpose, initial.id);
+          uploads.current.set(file, image);
         }
-        data.images_link = imageUrls;
+        proofs.push(image.proof);
+        return image.url;
       }
+      if (coverImageFile) data.cover_image_link = await upload(coverImageFile);
+      else if (coverImageRemoved) data.cover_image_link = null;
+      else delete data.cover_image_link;
+      if (fields.some((field) => field.name === "images_link")) {
+        const urls: string[] = [];
+        for (const image of galleryImages) {
+          if (image.file) urls.push(await upload(image.file));
+          else if (image.url) urls.push(image.url);
+        }
+        if (
+          JSON.stringify(urls) !==
+          JSON.stringify(normalizeImageUrls(initial.images_link))
+        )
+          data.images_link = urls;
+        else delete data.images_link;
+      }
+      if (proofs.length) data.image_uploads = proofs;
       await save(data);
     } catch (err) {
       setError(err instanceof ImageUploadError ? err.message : message(err));
@@ -230,6 +232,11 @@ export default function RecordForm({
       {children}
       {fields.map(({ name, type, choices, required, readOnly }) => {
         const value = initial[name] ?? "";
+        const selectedValue =
+          selectedValues[name] ??
+          (typeof value === "string" || typeof value === "number"
+            ? String(value)
+            : "");
         const fieldLabel =
           name === "password_hash" && fields.some((f) => f.name === "password")
             ? "New password"
@@ -294,10 +301,13 @@ export default function RecordForm({
                 options={
                   hotel
                     ? options.hotel_ids?.filter((h) =>
-                        destinations.includes(h.destinations),
+                        destinations.some(
+                          (id) => String(id) === relationId(h.destinations),
+                        ),
                       )
                     : options.destination_ids
                 }
+                kind={hotel ? "hotel" : "destination"}
                 change={(ids) => {
                   if (hotel) setHotels(ids);
                   else {
@@ -305,9 +315,15 @@ export default function RecordForm({
                     if (options.hotel_ids)
                       setHotels(
                         hotels.filter((id) =>
-                          ids.includes(
-                            options.hotel_ids.find((h) => h.id === id)
-                              ?.destinations,
+                          ids.some(
+                            (destinationId) =>
+                              String(destinationId) ===
+                              relationId(
+                                options.hotel_ids?.find(
+                                  (hotelOption) =>
+                                    String(hotelOption.id) === String(id),
+                                )?.destinations,
+                              ),
                           ),
                         ),
                       );
@@ -357,7 +373,6 @@ export default function RecordForm({
                               url: "",
                               file: null,
                               preview: "",
-                              uploadedUrl: "",
                             },
                           ];
                     });
@@ -377,14 +392,16 @@ export default function RecordForm({
                         }}
                         className="sr-only"
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/png,image/webp"
                         aria-label={`Choose gallery image ${index + 1}`}
                         disabled={busy}
                         onChange={(e) => {
                           const file = e.currentTarget.files?.[0];
                           if (!file) return;
-                          if (!file.type.startsWith("image/")) {
-                            setError("Please select an image file.");
+                          if (!validImage(file)) {
+                            setError(
+                              "Choose a JPEG, PNG or WebP image up to 5 MB.",
+                            );
                             e.currentTarget.value = "";
                             return;
                           }
@@ -395,7 +412,7 @@ export default function RecordForm({
                           setGalleryImages((current) =>
                             current.map((item) =>
                               item.id === image.id
-                                ? { ...item, file, preview, uploadedUrl: "" }
+                                ? { ...item, file, preview }
                                 : item,
                             ),
                           );
@@ -482,7 +499,6 @@ export default function RecordForm({
                         url: "",
                         file: null,
                         preview: "",
-                        uploadedUrl: "",
                       },
                     ])
                   }
@@ -521,19 +537,18 @@ export default function RecordForm({
                 ref={coverImageInput}
                 className="sr-only"
                 type="file"
-                accept="image/*"
+                accept="image/jpeg,image/png,image/webp"
                 aria-label={caption}
                 onChange={(e) => {
                   const file = e.currentTarget.files?.[0];
                   if (!file) return;
-                  if (!file.type.startsWith("image/")) {
-                    setError("Please select an image file.");
+                  if (!validImage(file)) {
+                    setError("Choose a JPEG, PNG or WebP image up to 5 MB.");
                     e.currentTarget.value = "";
                     return;
                   }
                   setCoverImageFile(file);
                   setCoverImageRemoved(false);
-                  setUploadedCoverImageUrl("");
                   setError("");
                   e.currentTarget.value = "";
                 }}
@@ -573,7 +588,6 @@ export default function RecordForm({
                           setCoverImageFile(null);
                           setCoverImagePreview("");
                           setCoverImageRemoved(true);
-                          setUploadedCoverImageUrl("");
                         }}
                       >
                         <X size={15} aria-hidden="true" />
@@ -612,6 +626,37 @@ export default function RecordForm({
           required &&
           fields.length === 1 &&
           ["itinerary_id", "assigned_to"].includes(name);
+        const optionKind =
+          name === "branch_id"
+            ? "branch"
+            : name === "destinations"
+              ? "destination"
+              : name === "vendor" || name === "operator"
+                ? "name"
+                : undefined;
+        if (optionKind && options[name])
+          return (
+            <div
+              className="min-w-0 text-[13px] font-medium grid content-start gap-1.5"
+              key={name}
+            >
+              <span>{caption}</span>
+              <RecordSelect
+                name={name}
+                label={fieldLabel}
+                value={selectedValue}
+                options={options[name]}
+                kind={optionKind}
+                required={required}
+                onChange={(selected) =>
+                  setSelectedValues((current) => ({
+                    ...current,
+                    [name]: selected,
+                  }))
+                }
+              />
+            </div>
+          );
         if (choices || options[name])
           return (
             <label

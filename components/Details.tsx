@@ -1,10 +1,17 @@
 import { display, label, type Row } from "@/constraints/records";
 import StatusBadge from "./StatusBadge";
 export default function Details({ row }: { row: Row }) {
-  const images = [
-    row.cover_image_link,
-    ...(Array.isArray(row.images_link) ? row.images_link : []),
-  ].filter((url) => /^https?:\/\//i.test(url));
+  const images = Array.from(
+    new Set(
+      [
+        row.cover_image_link,
+        ...(Array.isArray(row.images_link) ? row.images_link : []),
+      ].filter(
+        (url): url is string =>
+          typeof url === "string" && /^https?:\/\//i.test(url),
+      ),
+    ),
+  );
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5">
       {images.length > 0 && (

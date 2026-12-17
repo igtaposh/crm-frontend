@@ -37,7 +37,7 @@ const forms: Record<string, Field[]> = {
     { name: "latitude", type: "number" },
     { name: "longitude", type: "number" },
     { name: "description", type: "textarea" },
-    { name: "cover_image_link", type: "url" },
+    { name: "cover_image_link", required: true, type: "url" },
     { name: "images_link", type: "lines" },
     { name: "notes", type: "textarea" },
   ],
@@ -328,6 +328,7 @@ export default function Destinations() {
           close={() => setAction("")}
         >
           <RecordForm
+            imagePurpose="destinations"
             fields={forms[action]}
             initial={initial}
             options={options}

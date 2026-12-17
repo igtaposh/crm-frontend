@@ -118,7 +118,7 @@ export default function Accommodations() {
         choices.vendor = (await api.get("/hotel-vendor/all")).data.data;
       setOptions(choices);
       setInitial(values);
-      setAction(mode);
+      setAction(mode);1
     } catch (err) {
       setError(message(err));
       closeDetails();
@@ -368,6 +368,7 @@ export default function Accommodations() {
           close={() => setAction("")}
         >
           <RecordForm
+            imagePurpose="hotels"
             fields={forms[action]}
             initial={initial}
             options={options}

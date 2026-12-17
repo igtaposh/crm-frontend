@@ -506,6 +506,7 @@ export default function Itineraries() {
           close={() => setAction("")}
         >
           <RecordForm
+            imagePurpose="itineraries"
             fields={
               action === "Add day" && !selected
                 ? [

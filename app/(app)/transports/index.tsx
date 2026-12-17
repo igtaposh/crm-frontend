@@ -374,6 +374,7 @@ export default function Transports() {
           close={() => setAction("")}
         >
           <RecordForm
+            imagePurpose="transports"
             fields={forms[action]}
             initial={initial}
             options={options}

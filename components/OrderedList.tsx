@@ -1,16 +1,22 @@
 import { ArrowUp, ArrowDown, Trash2 } from "lucide-react";
-import { title, type Row } from "@/constraints/records";
+import type { Row } from "@/constraints/records";
 import { useState } from "react";
+import RecordSelect, {
+  RecordOptionSummary,
+  type RecordOptionKind,
+} from "./RecordSelect";
 export default function OrderedList({
   name,
   options,
   ids,
   change,
+  kind,
 }: {
   name: string;
   options?: Row[];
   ids: string[];
   change: (ids: string[]) => void;
+  kind?: RecordOptionKind;
 }) {
   const [id, setId] = useState("");
   function move(i: number, offset: number) {
@@ -23,21 +29,15 @@ export default function OrderedList({
     <div className="grid min-w-0 grid-cols-1 gap-2">
       <div className="flex gap-2">
         {options ? (
-          <select
-            className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60 flex-1"
-            aria-label={name}
-            value={id}
-            onChange={(e) => setId(e.target.value)}
-          >
-            <option value="">Select {name.toLowerCase()}</option>
-            {options
-              .filter((o) => !ids.includes(o.id))
-              .map((o) => (
-                <option key={o.id} value={o.id}>
-                  {title(o)}
-                </option>
-              ))}
-          </select>
+          <div className="min-w-0 flex-1">
+            <RecordSelect
+              label={name}
+              value={id}
+              options={options.filter((o) => !ids.includes(String(o.id)))}
+              kind={kind || "name"}
+              onChange={setId}
+            />
+          </div>
         ) : (
           <input
             className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60 flex-1"
@@ -52,7 +52,7 @@ export default function OrderedList({
           disabled={
             !id ||
             ids.includes(id) ||
-            (!!options && !options.some((o) => o.id === id))
+            (!!options && !options.some((o) => String(o.id) === id))
           }
           onClick={() => {
             change([...ids, id]);
@@ -63,14 +63,21 @@ export default function OrderedList({
         </button>
       </div>
       {ids.map((value, i) => {
-        const record = options?.find((o) => o.id === value);
+        const record = options?.find((o) => String(o.id) === value);
         return (
           <div
             key={value}
-            className="flex items-center gap-1 bg-soft p-2 rounded-lg"
+            className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-panel p-2.5"
           >
-            <span className="mr-auto truncate">
-              {i + 1}. {record ? title(record) : value}
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-soft text-xs font-semibold text-muted">
+              {i + 1}
+            </span>
+            <span className="mr-auto min-w-0 flex-1 truncate">
+              {record ? (
+                <RecordOptionSummary record={record} kind={kind || "name"} />
+              ) : (
+                <span className="truncate">{value}</span>
+              )}
             </span>
             <button
               type="button"
