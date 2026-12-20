@@ -50,4 +50,4 @@ async function proxy(
     return NextResponse.json({ message: "CRM unavailable" }, { status: 502 });
   }
 }
-export { proxy as GET, proxy as POST, proxy as PATCH };
+export { proxy as GET, proxy as POST, proxy as PATCH, proxy as DELETE };

@@ -2,7 +2,7 @@ import "@fontsource-variable/inter/index.css";
 import "./globals.css";
 import { cookies } from "next/headers";
 import Providers from "@/redux/provider";
-export const metadata = { title: "Atlas · Travel CRM" };
+export const metadata = { title: "Uttara CRM" };
 export default async function Layout({
   children,
 }: {

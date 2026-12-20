@@ -7,6 +7,7 @@ import { useAppSelector } from "@/redux/hooks";
 import { toast } from "@/redux/provider";
 import { can } from "@/constraints/permissions";
 import { title, display, money, type Row } from "@/constraints/records";
+import DeleteRecord from "@/components/DeleteRecord";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
 import Details from "@/components/Details";
@@ -114,7 +115,7 @@ export default function Accommodations() {
         choices.branch_id = (await api.get("/branch/all")).data.data;
       if (fields.includes("destinations") && can(auth, "destinations", "read"))
         choices.destinations = (await api.get("/destination/all")).data.data;
-      if (fields.includes("vendor") && can(auth, "hotels", "read"))
+      if (fields.includes("vendor") && can(auth, "vendors", "read"))
         choices.vendor = (await api.get("/hotel-vendor/all")).data.data;
       setOptions(choices);
       setInitial(values);
@@ -355,6 +356,17 @@ export default function Accommodations() {
                 >
                   Update price
                 </button>
+              )}
+              {can(auth, "hotels", "delete") && (
+                <DeleteRecord
+                  label="hotel"
+                  name={title(selected)}
+                  remove={() => api.delete(`/hotel/delete/${selected.id}`)}
+                  onDeleted={() => {
+                    closeDetails();
+                    reload((n) => n + 1);
+                  }}
+                />
               )}
             </div>
             <Details row={selected} />

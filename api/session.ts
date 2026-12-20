@@ -17,7 +17,11 @@ export const session = cache(async () => {
       redirect: "error",
     });
     if ([401, 403].includes(response.status)) return null;
-    if (!response.ok) throw Error("Session service unavailable");
+    if (!response.ok) {
+      throw new Error(
+        `Session request failed: GET ${path} (HTTP ${response.status})`,
+      );
+    }
     return (await response.json()).data;
   }
   const user = await get("/user/me");

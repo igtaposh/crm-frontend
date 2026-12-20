@@ -1,4 +1,5 @@
-import { display, label, type Row } from "@/constraints/records";
+import RecordValue from "./RecordValue";
+import { label, type Row } from "@/constraints/records";
 import StatusBadge from "./StatusBadge";
 export default function Details({ row }: { row: Row }) {
   const images = Array.from(
@@ -39,9 +40,18 @@ export default function Details({ row }: { row: Row }) {
           .filter(
             ([key, v]) =>
               v != null &&
+              !key.endsWith("_deleted_at") &&
+              key !== "creator_id" &&
               v !== "" &&
               !(key === "branch_id" && row.branch_name) &&
               !(key === "client" && row.client_name) &&
+              !(
+                key === "deleted_user_name" &&
+                (row.user_name ||
+                  row.fulfield_by_name ||
+                  row.assigned_user_name)
+              ) &&
+              !(key === "user_id" && row.user_name) &&
               !(key === "assigned_to" && row.assigned_user_name) &&
               !(key === "quary_id" && row.quary_no) &&
               !(key === "itinerary_id" && row.itinerary_name) &&
@@ -53,6 +63,7 @@ export default function Details({ row }: { row: Row }) {
                 "id",
                 "slug",
                 "organization_id",
+                "role_id",
                 "password_hash",
                 "idempotency_key",
                 "images_link",
@@ -71,7 +82,7 @@ export default function Details({ row }: { row: Row }) {
                 {key.endsWith("status") ? (
                   <StatusBadge status={v} />
                 ) : (
-                  display(v)
+                  <RecordValue row={row} field={key} />
                 )}
               </dd>
             </div>

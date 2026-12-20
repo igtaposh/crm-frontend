@@ -7,6 +7,7 @@ import { useAppSelector } from "@/redux/hooks";
 import { toast } from "@/redux/provider";
 import { can } from "@/constraints/permissions";
 import { title, type Row } from "@/constraints/records";
+import DeleteRecord from "@/components/DeleteRecord";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
 import Details from "@/components/Details";
@@ -36,9 +37,9 @@ const forms: Record<string, Field[]> = {
 };
 export default function Operators() {
   const auth = useAppSelector((s) => s.auth!);
-  const read = can(auth, "transports", "read");
-  const create = can(auth, "transports", "create");
-  const update = can(auth, "transports", "update");
+  const read = can(auth, "operators", "read");
+  const create = can(auth, "operators", "create");
+  const update = can(auth, "operators", "update");
 
   const [rows, setRows] = useState<Row[]>([]),
     [loading, setLoading] = useState(read),
@@ -282,6 +283,17 @@ export default function Operators() {
                 >
                   Change status
                 </button>
+              )}
+              {can(auth, "operators", "delete") && (
+                <DeleteRecord
+                  label="transport operator"
+                  name={title(selected)}
+                  remove={() => api.delete(`/transport-operator/delete/${selected.id}`)}
+                  onDeleted={() => {
+                    closeDetails();
+                    reload((n) => n + 1);
+                  }}
+                />
               )}
             </div>
             <Details row={selected} />

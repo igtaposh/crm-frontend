@@ -7,6 +7,7 @@ import { useAppSelector } from "@/redux/hooks";
 import { toast } from "@/redux/provider";
 import { can } from "@/constraints/permissions";
 import { title, type Row } from "@/constraints/records";
+import DeleteRecord from "@/components/DeleteRecord";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
 import Details from "@/components/Details";
@@ -41,9 +42,9 @@ const forms: Record<string, Field[]> = {
 };
 export default function Vendors() {
   const auth = useAppSelector((s) => s.auth!);
-  const read = can(auth, "hotels", "read");
-  const create = can(auth, "hotels", "create");
-  const update = can(auth, "hotels", "update");
+  const read = can(auth, "vendors", "read");
+  const create = can(auth, "vendors", "create");
+  const update = can(auth, "vendors", "update");
 
   const [rows, setRows] = useState<Row[]>([]),
     [loading, setLoading] = useState(read),
@@ -301,6 +302,17 @@ export default function Vendors() {
                 >
                   Change status
                 </button>
+              )}
+              {can(auth, "vendors", "delete") && (
+                <DeleteRecord
+                  label="hotel vendor"
+                  name={title(selected)}
+                  remove={() => api.delete(`/hotel-vendor/delete/${selected.id}`)}
+                  onDeleted={() => {
+                    closeDetails();
+                    reload((n) => n + 1);
+                  }}
+                />
               )}
             </div>
             <Details row={selected} />

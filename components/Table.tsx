@@ -1,5 +1,6 @@
 import { ChevronRight } from "lucide-react";
-import { label, display, money, type Row } from "@/constraints/records";
+import RecordValue from "./RecordValue";
+import { label, money, type Row } from "@/constraints/records";
 import StatusBadge from "./StatusBadge";
 export default function Table({
   rows,
@@ -56,7 +57,7 @@ export default function Table({
                     ].includes(c) ? (
                     money(row[c], row.currency)
                   ) : (
-                    display(row[c])
+                    <RecordValue row={row} field={c} />
                   )}
                 </td>
               ))}

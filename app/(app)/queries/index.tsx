@@ -7,6 +7,8 @@ import { useAppSelector } from "@/redux/hooks";
 import { toast } from "@/redux/provider";
 import { can, canPay } from "@/constraints/permissions";
 import { title, type Row } from "@/constraints/records";
+import DeleteRecord from "@/components/DeleteRecord";
+import Button from "@/components/Button";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
 import Details from "@/components/Details";
@@ -16,6 +18,7 @@ import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
 import PaymentForm from "@/components/PaymentForm";
+import Bookings from "./Bookings";
 const forms: Record<string, Field[]> = {
   "Create query": [
     { name: "branch_id", required: true, type: "uuid" },
@@ -68,6 +71,7 @@ export default function Queries() {
   const create = can(auth, "quaries", "create");
   const update = can(auth, "quaries", "update");
 
+  const [archived, setArchived] = useState(false);
   const [rows, setRows] = useState<Row[]>([]),
     [loading, setLoading] = useState(read),
     [error, setError] = useState("");
@@ -92,9 +96,12 @@ export default function Queries() {
       setLoading(true);
       setError("");
       try {
-        const { data } = await api.get("/quary/all", {
-          signal: controller.signal,
-        });
+        const { data } = await api.get(
+          archived ? "/quary/all?archived=true" : "/quary/all",
+          {
+            signal: controller.signal,
+          },
+        );
         setRows(
           data.data.quaries.map((q: Row) => ({
             ...q,
@@ -117,7 +124,7 @@ export default function Queries() {
     }
     get_queries();
     return () => controller.abort();
-  }, [read, refresh]);
+  }, [read, refresh, archived]);
   async function edit(mode: string, row: Row = {}) {
     setPreparing(true);
     const choices: Record<string, Row[]> = {};
@@ -129,19 +136,19 @@ export default function Queries() {
           (d: Row) => d.destination_id || d.id,
         );
       if (mode === "Update price" && row.itinerary_id) delete values.sub_total;
-      if (fields.includes("branch_id") && can(auth, "branches", "read"))
-        choices.branch_id = (await api.get("/branch/all")).data.data;
       if (
-        fields.includes("destination_ids") &&
-        can(auth, "destinations", "read")
-      )
-        choices.destination_ids = (await api.get("/destination/all")).data.data;
-      if (fields.includes("client") && can(auth, "clients", "read"))
-        choices.client = (await api.get("/client/all")).data.data;
-      if (fields.includes("assigned_to") && can(auth, "users", "read"))
-        choices.assigned_to = (await api.get("/user/all")).data.data;
-      if (fields.includes("itinerary_id") && can(auth, "quaries", "read"))
-        choices.itinerary_id = (await api.get("/itinerary/all")).data.data;
+        fields.some((field) =>
+          [
+            "branch_id",
+            "destination_ids",
+            "assigned_to",
+            "itinerary_id",
+          ].includes(field),
+        )
+      ) {
+        const result = await api.get("/quary/form-options");
+        Object.assign(choices, result.data.data);
+      }
       setOptions(choices);
       setInitial(values);
       setAction(mode);
@@ -187,7 +194,8 @@ export default function Queries() {
     async function load_details() {
       try {
         const result: Row = {};
-        result.query = (await api.get(`/quary/me/${id}`)).data.data;
+        if (!selected?.deleted_at)
+          result.query = (await api.get(`/quary/me/${id}`)).data.data;
         if (can(auth, "payments", "read")) {
           result.balance = (await api.get(`/payment/all/${id}`)).data.data;
           result.payments = (await api.get("/payment/all")).data.data.filter(
@@ -212,10 +220,24 @@ export default function Queries() {
     <div className="grid min-w-0 grid-cols-1 gap-5">
       <div className="flex flex-wrap items-center gap-3 justify-between">
         <h1 className="font-semibold tracking-tight text-2xl md:text-[27px]">
-          Queries
+          {archived ? "Deleted queries" : "Queries"}
         </h1>
         <div className="flex flex-wrap items-center gap-3">
-          {create && (
+          {read && (
+            <Button
+              variant="outline"
+              onClick={() => {
+                closeDetails();
+                setRows([]);
+                setPage(1);
+                setFilters({});
+                setArchived(!archived);
+              }}
+            >
+              {archived ? "Active queries" : "Deleted queries"}
+            </Button>
+          )}
+          {create && !archived && (
             <button
               type="button"
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 bg-primary-hover px-4 py-2.5 text-white hover:brightness-110 dark:bg-primary dark:text-sidebar"
@@ -322,6 +344,7 @@ export default function Queries() {
                 "date_from",
                 "date_to",
                 "total_passengers",
+                "creator_name",
                 "assigned_user_name",
                 "final_amount",
                 "payment_status",
@@ -336,69 +359,92 @@ export default function Queries() {
       {selected && (
         <Popup drawer title={title(selected)} close={() => closeDetails()}>
           <div className="grid min-w-0 grid-cols-1 gap-5">
-            <div className="flex flex-wrap items-center gap-3">
-              {update && (
-                <button
-                  type="button"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
-                  disabled={preparing}
-                  onClick={() => edit("Edit details", selected)}
-                >
-                  Edit details
-                </button>
-              )}
-              {update && (
-                <button
-                  type="button"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
-                  disabled={preparing}
-                  onClick={() => edit("Change status", selected)}
-                >
-                  Change status
-                </button>
-              )}
-              {update &&
-                selected.status === "pending" &&
-                !selected.payment_method && (
+            {selected.deleted_at ? (
+              <p className="text-sm text-danger">
+                This query is no longer available. Its booking and billing
+                history is read-only.
+              </p>
+            ) : (
+              <div className="flex flex-wrap items-center gap-3">
+                {update && (
                   <button
                     type="button"
                     className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
                     disabled={preparing}
-                    onClick={() => edit("Update price", selected)}
+                    onClick={() => edit("Edit details", selected)}
                   >
-                    Update price
+                    Edit details
                   </button>
                 )}
-              {update && (
-                <button
-                  type="button"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
-                  disabled={preparing}
-                  onClick={() => edit("Assign representative", selected)}
-                >
-                  Assign representative
-                </button>
-              )}
-              {update && (
-                <button
-                  type="button"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
-                  disabled={preparing}
-                  onClick={() => edit("Assign itinerary", selected)}
-                >
-                  Assign itinerary
-                </button>
-              )}
-              {canPay(auth) && (
-                <button
-                  type="button"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 bg-primary-hover px-4 py-2.5 text-white hover:brightness-110 dark:bg-primary dark:text-sidebar"
-                  onClick={() => setPay(true)}
-                >
-                  Record payment
-                </button>
-              )}
-            </div>
+                {update && (
+                  <button
+                    type="button"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
+                    disabled={preparing}
+                    onClick={() => edit("Change status", selected)}
+                  >
+                    Change status
+                  </button>
+                )}
+                {update &&
+                  selected.status === "pending" &&
+                  !selected.payment_method && (
+                    <button
+                      type="button"
+                      className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
+                      disabled={preparing}
+                      onClick={() => edit("Update price", selected)}
+                    >
+                      Update price
+                    </button>
+                  )}
+                {update && (
+                  <button
+                    type="button"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
+                    disabled={preparing}
+                    onClick={() => edit("Assign representative", selected)}
+                  >
+                    Assign representative
+                  </button>
+                )}
+                {update && (
+                  <button
+                    type="button"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
+                    disabled={preparing}
+                    onClick={() => edit("Assign itinerary", selected)}
+                  >
+                    Assign itinerary
+                  </button>
+                )}
+                {canPay(auth) && (
+                  <button
+                    type="button"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 bg-primary-hover px-4 py-2.5 text-white hover:brightness-110 dark:bg-primary dark:text-sidebar"
+                    onClick={() => setPay(true)}
+                  >
+                    Record payment
+                  </button>
+                )}
+                {can(auth, "quaries", "delete") && (
+                  <DeleteRecord
+                    label="query"
+                    name={title(selected)}
+                    remove={() => api.delete(`/quary/delete/${selected.id}`)}
+                    onDeleted={() => {
+                      closeDetails();
+                      reload((n) => n + 1);
+                    }}
+                  />
+                )}
+              </div>
+            )}
+            <Bookings
+              key={selected.id}
+              id={selected.id}
+              update={can(auth, "bookings", "create") && !selected.deleted_at}
+            />
             <Details row={selected} />
             <ErrorMessage text={detailError} />
             {related.query?.client && (

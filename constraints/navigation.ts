@@ -51,7 +51,7 @@ export const navigation = [
     items: [
       { path: "branches", title: "Branches", icon: Network },
       { path: "users", title: "Users", icon: Users },
-      { path: "permissions", title: "Permissions", icon: UserKey },
+      { path: "roles", title: "User roles", icon: UserKey },
       { path: "settings", title: "Settings", icon: Settings },
     ],
   },

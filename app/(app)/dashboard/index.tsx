@@ -44,7 +44,7 @@ const modules = [
   {
     path: "itineraries",
     api: "itinerary",
-    permission: "quaries",
+    permission: "itineraries",
     label: "Itineraries",
     icon: MapIcon,
   },

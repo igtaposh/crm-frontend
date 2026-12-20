@@ -7,6 +7,7 @@ import { useAppSelector } from "@/redux/hooks";
 import { toast } from "@/redux/provider";
 import { can } from "@/constraints/permissions";
 import { title, type Row } from "@/constraints/records";
+import DeleteRecord from "@/components/DeleteRecord";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
 import Details from "@/components/Details";
@@ -258,6 +259,17 @@ export default function Policies() {
                 >
                   Change status
                 </button>
+              )}
+              {can(auth, "policies", "delete") && (
+                <DeleteRecord
+                  label="policy"
+                  name={title(selected)}
+                  remove={() => api.delete(`/policy/delete/${selected.id}`)}
+                  onDeleted={() => {
+                    closeDetails();
+                    reload((n) => n + 1);
+                  }}
+                />
               )}
             </div>
             <Details row={selected} />

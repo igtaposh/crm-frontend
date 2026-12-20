@@ -5,6 +5,7 @@ import { api, message } from "@/api/base_url";
 import { useAppSelector } from "@/redux/hooks";
 import { can } from "@/constraints/permissions";
 import { money, display, title, type Row } from "@/constraints/records";
+import RecordValue from "@/components/RecordValue";
 import Popup from "@/components/Popup";
 import Details from "@/components/Details";
 import Table from "@/components/Table";
@@ -162,9 +163,11 @@ export default function Invoices() {
               <div>
                 <p className="text-muted">Client</p>
                 <h2 className="text-lg font-semibold tracking-tight">
-                  {selected.client_name}
+                  <RecordValue row={selected} field="client_name" />
                 </h2>
-                <p className="text-muted">Query · {selected.quary_no}</p>
+                <p className="text-muted">
+                  Query · <RecordValue row={selected} field="quary_no" />
+                </p>
               </div>
               <div className="border-line flex flex-wrap items-center gap-3 justify-between border-t pt-4">
                 <span>Received by {selected.payment_method}</span>
@@ -179,7 +182,9 @@ export default function Invoices() {
                 </strong>
               </div>
               <small className="text-xs text-muted">
-                Recorded by {selected.fulfield_by_name} · {selected.branch_name}
+                Recorded by{" "}
+                <RecordValue row={selected} field="fulfield_by_name" /> ·{" "}
+                {selected.branch_name}
               </small>
             </section>
             <ErrorMessage text={detailError} />

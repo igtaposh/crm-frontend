@@ -2,6 +2,9 @@
 export type Row = Record<string, any>;
 export function label(key: string) {
   const names: Record<string, string> = {
+    creator_name: "Created by",
+    user_name: "Created by",
+    deleted_user_name: "Former user",
     childs: "Children",
     quary_no: "Query reference",
     quary_id: "Query",
@@ -12,6 +15,12 @@ export function label(key: string) {
     hotel_ids: "Hotels",
     images_link: "Gallery images",
     cover_image_link: "Cover image",
+    role_id: "Role",
+    quaries: "Queries",
+    roles: "User roles",
+    vendors: "Hotel vendors",
+    operators: "Transport operators",
+    bookings: "Hotel and transport bookings",
     branch_id: "Branch",
     itinerary_id: "Itinerary",
     assigned_to: "Representative",

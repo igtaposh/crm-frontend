@@ -160,7 +160,11 @@ export default function Payments() {
               {[...new Map(rows.map((r) => [r.quary_id, r])).values()].map(
                 (q) => (
                   <option key={q.quary_id} value={q.quary_id}>
-                    {q.quary_no} · {q.client_name}
+                    {q.quary_no}
+                    {q.quary_no_deleted_at
+                      ? " (No longer available)"
+                      : ""} · {q.client_name}
+                    {q.client_name_deleted_at ? " (No longer available)" : ""}
                   </option>
                 ),
               )}

@@ -122,7 +122,9 @@ export default function RecordForm({
       initial.destination_ids || [],
     ),
     [hotels, setHotels] = useState<string[]>(initial.hotel_ids || []);
-  const [permissions, setPermissions] = useState<string[]>([]);
+  const [permissions, setPermissions] = useState<string[]>(
+    initial.permissions || [],
+  );
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -247,7 +249,7 @@ export default function RecordForm({
         if (name === "permissions")
           return (
             <fieldset key={name} className="col-span-full">
-              <legend>Employee permissions *</legend>
+              <legend>Permissions *</legend>
               {[...new Set(options.permissions?.map((p) => p.module))].map(
                 (module) => (
                   <div
@@ -255,7 +257,7 @@ export default function RecordForm({
                     className="border-line flex flex-wrap items-center gap-3 border-b py-3"
                   >
                     <strong className="font-semibold tracking-tight w-28 capitalize">
-                      {module === "quaries" ? "Queries" : module}
+                      {label(module)}
                     </strong>
                     {options.permissions
                       .filter((p) => p.module === module)
@@ -266,6 +268,7 @@ export default function RecordForm({
                         >
                           <input
                             className="size-4 accent-primary"
+                            checked={permissions.includes(p.id)}
                             type="checkbox"
                             onChange={(e) =>
                               setPermissions(
@@ -667,6 +670,7 @@ export default function RecordForm({
               <select
                 className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
                 name={name}
+                key={name === "role_id" ? initial.role_id : name}
                 defaultValue={value}
                 required={required && !clear}
               >

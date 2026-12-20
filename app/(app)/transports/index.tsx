@@ -7,6 +7,7 @@ import { useAppSelector } from "@/redux/hooks";
 import { toast } from "@/redux/provider";
 import { can } from "@/constraints/permissions";
 import { title, display, money, type Row } from "@/constraints/records";
+import DeleteRecord from "@/components/DeleteRecord";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
 import Details from "@/components/Details";
@@ -116,7 +117,7 @@ export default function Transports() {
       const values = { ...row };
       if (fields.includes("branch_id") && can(auth, "branches", "read"))
         choices.branch_id = (await api.get("/branch/all")).data.data;
-      if (fields.includes("operator") && can(auth, "transports", "read"))
+      if (fields.includes("operator") && can(auth, "operators", "read"))
         choices.operator = (await api.get("/transport-operator/all")).data.data;
       setOptions(choices);
       setInitial(values);
@@ -361,6 +362,17 @@ export default function Transports() {
                 >
                   Update price
                 </button>
+              )}
+              {can(auth, "transports", "delete") && (
+                <DeleteRecord
+                  label="vehicle"
+                  name={title(selected)}
+                  remove={() => api.delete(`/transport/delete/${selected.id}`)}
+                  onDeleted={() => {
+                    closeDetails();
+                    reload((n) => n + 1);
+                  }}
+                />
               )}
             </div>
             <Details row={selected} />

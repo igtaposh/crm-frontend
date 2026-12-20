@@ -6,6 +6,7 @@ export type Session = {
     name?: string;
     email: string;
     role?: string;
+    role_id?: string;
     designation?: string;
     phone?: string;
     branch_id?: string;

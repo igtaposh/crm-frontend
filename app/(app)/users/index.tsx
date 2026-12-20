@@ -1,12 +1,15 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useSearchParams } from "next/navigation";
+import RoleForm from "@/components/RoleForm";
+import Button from "@/components/Button";
 import { Plus } from "lucide-react";
 import { api, message } from "@/api/base_url";
 import { useAppSelector } from "@/redux/hooks";
 import { toast } from "@/redux/provider";
 import { can } from "@/constraints/permissions";
 import { title, type Row } from "@/constraints/records";
+import DeleteRecord from "@/components/DeleteRecord";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
 import Details from "@/components/Details";
@@ -22,14 +25,10 @@ const forms: Record<string, Field[]> = {
     { name: "email", required: true, type: "email" },
     { name: "phone" },
     { name: "password_hash", required: true, type: "password" },
-    {
-      name: "role",
-      required: true,
-      choices: ["admin", "user", "sales", "service", "accounts", "etc"],
-    },
+    { name: "role_id", required: true },
     { name: "designation" },
-    { name: "permissions", required: true, type: "lines" },
   ],
+  "Change role": [{ name: "role_id", required: true }],
   "Change status": [
     {
       name: "status",
@@ -40,6 +39,7 @@ const forms: Record<string, Field[]> = {
 };
 export default function Users() {
   const auth = useAppSelector((s) => s.auth!);
+  const [creatingRole, setCreatingRole] = useState(false);
   const read = can(auth, "users", "read");
   const create = can(auth, "users", "create");
   const update = can(auth, "users", "update");
@@ -90,8 +90,8 @@ export default function Users() {
     const fields = forms[mode].map((f) => f.name);
     try {
       const values = { ...row };
-      if (fields.includes("permissions"))
-        choices.permissions = (await api.get("/user/permissions")).data.data;
+      if (fields.includes("role_id"))
+        choices.role_id = (await api.get("/user/role-options")).data.data;
       if (fields.includes("branch_id") && can(auth, "branches", "read"))
         choices.branch_id = (await api.get("/branch/all")).data.data;
       setOptions(choices);
@@ -106,6 +106,8 @@ export default function Users() {
   }
   async function save_users(body: Row) {
     if (action === "Create user") await api.post("/user/create", body);
+    if (action === "Change role")
+      await api.patch(`/user/role/${initial.id}`, body);
     if (action === "Change status")
       await api.post(`/user/update/status/${initial.id}`, body);
     setAction("");
@@ -204,7 +206,7 @@ export default function Users() {
       {read && (
         <>
           <Filters
-            fields={["status", "designation"]}
+            fields={["status", "designation", "role"]}
             rows={rows}
             filters={filters}
             change={(f) => {
@@ -233,6 +235,7 @@ export default function Users() {
                 "name",
                 "email",
                 "designation",
+                "role",
                 "branch_id",
                 "status",
                 "last_login_at",
@@ -248,6 +251,14 @@ export default function Users() {
           <div className="grid min-w-0 grid-cols-1 gap-5">
             <div className="flex flex-wrap items-center gap-3">
               {update && selected.id !== auth.user.id && (
+                <Button
+                  variant="outline"
+                  onClick={() => edit("Change role", selected)}
+                >
+                  Change role
+                </Button>
+              )}
+              {update && selected.id !== auth.user.id && (
                 <button
                   type="button"
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
@@ -257,10 +268,32 @@ export default function Users() {
                   Change status
                 </button>
               )}
+              {can(auth, "users", "delete") && selected.id !== auth.user.id && (
+                <DeleteRecord
+                  label="user"
+                  name={title(selected)}
+                  remove={() => api.delete(`/user/delete/${selected.id}`)}
+                  onDeleted={() => {
+                    closeDetails();
+                    reload((n) => n + 1);
+                  }}
+                />
+              )}
             </div>
             <Details row={selected} />
           </div>
         </Popup>
+      )}
+      {creatingRole && (
+        <RoleForm
+          role={{}}
+          close={() => setCreatingRole(false)}
+          saved={(role) => {
+            setOptions({ ...options, role_id: [...options.role_id, role] });
+            setInitial({ ...initial, role_id: role.id });
+            setCreatingRole(false);
+          }}
+        />
       )}
       {action && (
         <Popup
@@ -268,6 +301,16 @@ export default function Users() {
           title={action}
           close={() => setAction("")}
         >
+          {options.role_id && can(auth, "roles", "create") && (
+            <Button
+              type="button"
+              variant="outline"
+              className="mb-4"
+              onClick={() => setCreatingRole(true)}
+            >
+              Create custom role
+            </Button>
+          )}
           <RecordForm
             fields={forms[action]}
             initial={initial}

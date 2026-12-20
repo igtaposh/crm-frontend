@@ -7,6 +7,8 @@ import { useAppSelector } from "@/redux/hooks";
 import { toast } from "@/redux/provider";
 import { can } from "@/constraints/permissions";
 import { title, display, money, type Row } from "@/constraints/records";
+import DeleteRecord from "@/components/DeleteRecord";
+import RecordValue from "@/components/RecordValue";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
 import Details from "@/components/Details";
@@ -85,9 +87,9 @@ const forms: Record<string, Field[]> = {
 };
 export default function Itineraries() {
   const auth = useAppSelector((s) => s.auth!);
-  const read = can(auth, "quaries", "read");
-  const create = can(auth, "quaries", "create");
-  const update = can(auth, "quaries", "update");
+  const read = can(auth, "itineraries", "read");
+  const create = can(auth, "itineraries", "create");
+  const update = can(auth, "itineraries", "update");
 
   const [rows, setRows] = useState<Row[]>([]),
     [loading, setLoading] = useState(read),
@@ -143,21 +145,19 @@ export default function Itineraries() {
           (d: Row) => d.destination_id || d.id,
         );
       if (row.hotels) values.hotel_ids = row.hotels.map((h: Row) => h.id);
-      if (fields.includes("branch_id") && can(auth, "branches", "read"))
-        choices.branch_id = (await api.get("/branch/all")).data.data;
       if (
-        fields.includes("destination_ids") &&
-        can(auth, "destinations", "read")
-      )
-        choices.destination_ids = (await api.get("/destination/all")).data.data;
-      if (fields.includes("hotel_ids") && can(auth, "hotels", "read"))
-        choices.hotel_ids = (await api.get("/hotel/all")).data.data;
-      if (fields.includes("transport") && can(auth, "transports", "read"))
-        choices.transport = (await api.get("/transport/all")).data.data;
-      if (fields.includes("policy") && can(auth, "policies", "read"))
-        choices.policy = (await api.get("/policy/all")).data.data;
-      if (fields.includes("term") && can(auth, "terms", "read"))
-        choices.term = (await api.get("/term/all")).data.data;
+        fields.some((field) =>
+          [
+            "branch_id",
+            "destination_ids",
+            "assigned_to",
+            "itinerary_id",
+          ].includes(field),
+        )
+      ) {
+        const result = await api.get("/itinerary/form-options");
+        Object.assign(choices, result.data.data);
+      }
       setOptions(choices);
       setInitial(values);
       setAction(mode);
@@ -432,6 +432,17 @@ export default function Itineraries() {
                   Add day
                 </button>
               )}
+              {can(auth, "itineraries", "delete") && (
+                <DeleteRecord
+                  label="itinerary"
+                  name={title(selected)}
+                  remove={() => api.delete(`/itinerary/delete/${selected.id}`)}
+                  onDeleted={() => {
+                    closeDetails();
+                    reload((n) => n + 1);
+                  }}
+                />
+              )}
             </div>
             <Details row={selected} />
             <ErrorMessage text={detailError} />
@@ -442,7 +453,7 @@ export default function Itineraries() {
               {selected.destinations.map((d: Row) => (
                 <li key={d.id} className="border-l-2 border-primary pl-4 pb-4">
                   <strong className="font-semibold tracking-tight">
-                    {d.visit_order} · {d.title}
+                    {d.visit_order} · <RecordValue row={d} field="title" />
                   </strong>
                   <p className="text-muted">
                     {d.state}, {d.country}
@@ -451,7 +462,8 @@ export default function Itineraries() {
                     .filter((h: Row) => h.destinations === d.id)
                     .map((h: Row) => (
                       <p className="text-muted" key={h.id}>
-                        Check-in {h.checkin_order} · {h.name} · {h.stars} stars
+                        Check-in {h.checkin_order} ·{" "}
+                        <RecordValue row={h} field="name" /> · {h.stars} stars
                       </p>
                     ))}
                 </li>
