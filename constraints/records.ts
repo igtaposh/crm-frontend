@@ -12,6 +12,7 @@ export function label(key: string) {
     fulfield_by_name: "Recorded by",
     password_hash: "Password",
     destination_ids: "Destinations",
+    destination_names: "Destinations",
     hotel_ids: "Hotels",
     images_link: "Gallery images",
     cover_image_link: "Cover image",

@@ -17,37 +17,39 @@ import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
 import StatusBadge from "@/components/StatusBadge";
+function hotelFields(editing: boolean): Field[] {
+  const fields: Field[] = [
+    { name: "name", required: true },
+    { name: "phone" },
+    { name: "stars", required: true, type: "number" },
+    { name: "cover_image_link", required: true, type: "url" },
+    {
+      name: "base_price",
+      type: "number",
+      required: editing,
+      readOnly: editing,
+    },
+    { name: "currency", readOnly: editing },
+    {
+      name: "price_valid_from",
+      required: true,
+      type: "date",
+      readOnly: editing,
+    },
+    { name: "price_valid_to", required: true, type: "date", readOnly: editing },
+    { name: "destinations", required: true, type: "uuid" },
+    { name: "vendor", required: true, type: "uuid" },
+  ];
+  return [
+    ...fields,
+    { name: "images_link", type: "lines" },
+    { name: "description", type: "textarea" },
+  ];
+}
+
 const forms: Record<string, Field[]> = {
-  "Create hotel": [
-    { name: "branch_id", type: "uuid" },
-    { name: "destinations", required: true, type: "uuid" },
-    { name: "vendor", required: true, type: "uuid" },
-    { name: "name", required: true },
-    { name: "phone" },
-    { name: "stars", required: true, type: "number" },
-    { name: "cover_image_link", required: true, type: "url" },
-    { name: "images_link", type: "lines" },
-    { name: "price_valid_from", required: true, type: "date" },
-    { name: "price_valid_to", required: true, type: "date" },
-    { name: "base_price", type: "number" },
-    { name: "currency" },
-    { name: "description", type: "textarea" },
-  ],
-  "Edit details": [
-    { name: "branch_id", type: "uuid" },
-    { name: "destinations", required: true, type: "uuid" },
-    { name: "vendor", required: true, type: "uuid" },
-    { name: "name", required: true },
-    { name: "phone" },
-    { name: "stars", required: true, type: "number" },
-    { name: "cover_image_link", required: true, type: "url" },
-    { name: "images_link", type: "lines" },
-    { name: "price_valid_from", required: true, type: "date", readOnly: true },
-    { name: "price_valid_to", required: true, type: "date", readOnly: true },
-    { name: "base_price", required: true, type: "number", readOnly: true },
-    { name: "currency", readOnly: true },
-    { name: "description", type: "textarea" },
-  ],
+  "Create hotel": hotelFields(false),
+  "Edit details": hotelFields(true),
   "Change status": [
     { name: "status", required: true, choices: ["active", "inactive"] },
   ],
@@ -110,16 +112,17 @@ export default function Accommodations() {
     const choices: Record<string, Row[]> = {};
     const fields = forms[mode].map((f) => f.name);
     try {
-      const values = { ...row };
-      if (fields.includes("branch_id") && can(auth, "branches", "read"))
-        choices.branch_id = (await api.get("/branch/all")).data.data;
+      const values = {
+        ...row,
+        currency: (row.currency || "INR").toUpperCase(),
+      };
       if (fields.includes("destinations") && can(auth, "destinations", "read"))
         choices.destinations = (await api.get("/destination/all")).data.data;
       if (fields.includes("vendor") && can(auth, "vendors", "read"))
         choices.vendor = (await api.get("/hotel-vendor/all")).data.data;
       setOptions(choices);
       setInitial(values);
-      setAction(mode);1
+      setAction(mode);
     } catch (err) {
       setError(message(err));
       closeDetails();
@@ -375,7 +378,11 @@ export default function Accommodations() {
       )}
       {action && (
         <Popup
-          drawer={forms[action].length > 5}
+          drawer={
+            action.startsWith("Create ") ||
+            action === "Edit details" ||
+            forms[action].length > 5
+          }
           title={action}
           close={() => setAction("")}
         >
@@ -390,8 +397,6 @@ export default function Accommodations() {
             {action === "Update price" && (
               <p className="text-muted col-span-full">
                 Current price · {money(initial.base_price, initial.currency)}.
-                Changes can affect linked itineraries. The server applies the
-                difference.
               </p>
             )}
           </RecordForm>

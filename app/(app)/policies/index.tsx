@@ -16,17 +16,14 @@ import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
+const detailFields: Field[] = [
+  { name: "title", required: true },
+  { name: "description", required: true, type: "textarea" },
+];
+
 const forms: Record<string, Field[]> = {
-  "Create policy": [
-    { name: "branch_id", type: "uuid" },
-    { name: "title", required: true },
-    { name: "description", required: true, type: "textarea" },
-  ],
-  "Edit details": [
-    { name: "branch_id", type: "uuid" },
-    { name: "title", required: true },
-    { name: "description", required: true, type: "textarea" },
-  ],
+  "Create policy": detailFields,
+  "Edit details": detailFields,
   "Change status": [
     { name: "status", required: true, choices: ["active", "inactive"] },
   ],
@@ -47,9 +44,7 @@ export default function Policies() {
     visible = filtered.slice((page - 1) * 12, page * 12);
 
   const [action, setAction] = useState(""),
-    [options, setOptions] = useState<Record<string, Row[]>>({}),
-    [initial, setInitial] = useState<Row>({}),
-    [preparing, setPreparing] = useState(false);
+    [initial, setInitial] = useState<Row>({});
   useEffect(() => {
     if (!read) return;
     if (refresh) setPage(1);
@@ -77,23 +72,9 @@ export default function Policies() {
     get_policies();
     return () => controller.abort();
   }, [read, refresh]);
-  async function edit(mode: string, row: Row = {}) {
-    setPreparing(true);
-    const choices: Record<string, Row[]> = {};
-    const fields = forms[mode].map((f) => f.name);
-    try {
-      const values = { ...row };
-      if (fields.includes("branch_id") && can(auth, "branches", "read"))
-        choices.branch_id = (await api.get("/branch/all")).data.data;
-      setOptions(choices);
-      setInitial(values);
-      setAction(mode);
-    } catch (err) {
-      setError(message(err));
-      closeDetails();
-    } finally {
-      setPreparing(false);
-    }
+  function edit(mode: string, row: Row = {}) {
+    setInitial(row);
+    setAction(mode);
   }
   async function save_policies(body: Row) {
     if (action === "Create policy") await api.post("/policy/create", body);
@@ -126,7 +107,6 @@ export default function Policies() {
             <button
               type="button"
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 bg-primary-hover px-4 py-2.5 text-white hover:brightness-110 dark:bg-primary dark:text-sidebar"
-              disabled={preparing}
               onClick={() => edit("Create policy")}
             >
               <Plus size={16} />
@@ -148,7 +128,6 @@ export default function Policies() {
           </button>
         </div>
       )}
-      {preparing && <Skeleton />}
       {!read && (
         <div className="min-w-0 rounded-2xl border border-line bg-panel shadow-xs p-10 text-center text-muted">
           Your access does not include listing records.
@@ -244,7 +223,6 @@ export default function Policies() {
                 <button
                   type="button"
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
-                  disabled={preparing}
                   onClick={() => edit("Edit details", selected)}
                 >
                   Edit details
@@ -254,7 +232,6 @@ export default function Policies() {
                 <button
                   type="button"
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
-                  disabled={preparing}
                   onClick={() => edit("Change status", selected)}
                 >
                   Change status
@@ -278,14 +255,17 @@ export default function Policies() {
       )}
       {action && (
         <Popup
-          drawer={forms[action].length > 5}
+          drawer={
+            action.startsWith("Create ") ||
+            action === "Edit details" ||
+            forms[action].length > 5
+          }
           title={action}
           close={() => setAction("")}
         >
           <RecordForm
             fields={forms[action]}
             initial={initial}
-            options={options}
             save={save_policies}
             cancel={() => setAction("")}
           ></RecordForm>

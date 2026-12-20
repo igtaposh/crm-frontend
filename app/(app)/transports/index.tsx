@@ -17,41 +17,33 @@ import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
 import StatusBadge from "@/components/StatusBadge";
+function vehicleFields(editing: boolean): Field[] {
+  const fields: Field[] = [
+    { name: "vehicle_name", required: true },
+    { name: "vehicle_type", required: true },
+    { name: "vehicle_number", required: true },
+    { name: "location" },
+    { name: "phone" },
+    { name: "cover_image_link", required: true, type: "url" },
+    { name: "base_price", type: "number", readOnly: editing },
+    { name: "currency", readOnly: editing },
+    {
+      name: "price_valid_from",
+      required: true,
+      type: "date",
+      readOnly: editing,
+    },
+    { name: "price_valid_to", required: true, type: "date", readOnly: editing },
+    { name: "destination_ids" },
+    { name: "operator", required: true, type: "uuid" },
+  ];
+  fields.push({ name: "description", type: "textarea" });
+  return fields;
+}
+
 const forms: Record<string, Field[]> = {
-  "Create vehicle": [
-    { name: "branch_id", type: "uuid" },
-    { name: "operator", required: true, type: "uuid" },
-    { name: "vehicle_type", required: true },
-    { name: "vehicle_name", required: true },
-    { name: "vehicle_number", required: true },
-    { name: "location" },
-    { name: "destination_from" },
-    { name: "destination_to" },
-    { name: "phone" },
-    { name: "stars", type: "number" },
-    { name: "cover_image_link", required: true, type: "url" },
-    { name: "images_link", type: "lines" },
-    { name: "price_valid_from", required: true, type: "date" },
-    { name: "price_valid_to", required: true, type: "date" },
-    { name: "base_price", type: "number" },
-    { name: "currency" },
-    { name: "description", type: "textarea" },
-  ],
-  "Edit details": [
-    { name: "branch_id", type: "uuid" },
-    { name: "operator", required: true, type: "uuid" },
-    { name: "vehicle_type", required: true },
-    { name: "vehicle_name", required: true },
-    { name: "vehicle_number", required: true },
-    { name: "location" },
-    { name: "destination_from" },
-    { name: "destination_to" },
-    { name: "phone" },
-    { name: "stars", required: true, type: "number" },
-    { name: "cover_image_link", required: true, type: "url" },
-    { name: "images_link", type: "lines" },
-    { name: "description", type: "textarea" },
-  ],
+  "Create vehicle": vehicleFields(false),
+  "Edit details": vehicleFields(true),
   "Change status": [
     { name: "status", required: true, choices: ["active", "inactive"] },
   ],
@@ -114,9 +106,15 @@ export default function Transports() {
     const choices: Record<string, Row[]> = {};
     const fields = forms[mode].map((f) => f.name);
     try {
-      const values = { ...row };
-      if (fields.includes("branch_id") && can(auth, "branches", "read"))
-        choices.branch_id = (await api.get("/branch/all")).data.data;
+      const values = {
+        ...row,
+        currency: (row.currency || "INR").toUpperCase(),
+      };
+      if (
+        fields.includes("destination_ids") &&
+        can(auth, "destinations", "read")
+      )
+        choices.destination_ids = (await api.get("/destination/all")).data.data;
       if (fields.includes("operator") && can(auth, "operators", "read"))
         choices.operator = (await api.get("/transport-operator/all")).data.data;
       setOptions(choices);
@@ -131,8 +129,17 @@ export default function Transports() {
   }
   async function save_transports(body: Row) {
     if (action === "Create vehicle") await api.post("/transport/create", body);
-    if (action === "Edit details")
-      await api.patch(`/transport/update/${initial.id}`, body);
+    if (action === "Edit details") {
+      // Rates are changed separately through Update price.
+      const {
+        base_price,
+        currency,
+        price_valid_from,
+        price_valid_to,
+        ...details
+      } = body;
+      await api.patch(`/transport/update/${initial.id}`, details);
+    }
     if (action === "Change status")
       await api.patch(`/transport/update/status/${initial.id}`, body);
     if (action === "Update price")
@@ -293,8 +300,9 @@ export default function Transports() {
                       {row.vehicle_type} · {row.vehicle_number}
                     </span>
                     <p className="text-muted line-clamp-2">
-                      {row.location} · {row.destination_from} →{" "}
-                      {row.destination_to}
+                      {[row.location, row.destination_names]
+                        .filter(Boolean)
+                        .join(" · ")}
                       <br />
                       {display(row.price_valid_from)} –{" "}
                       {display(row.price_valid_to)}
@@ -316,8 +324,7 @@ export default function Transports() {
                 "vehicle_type",
                 "vehicle_number",
                 "location",
-                "destination_from",
-                "destination_to",
+                "destination_names",
                 "base_price",
                 "price_valid_from",
                 "price_valid_to",
@@ -381,7 +388,11 @@ export default function Transports() {
       )}
       {action && (
         <Popup
-          drawer={forms[action].length > 5}
+          drawer={
+            action.startsWith("Create ") ||
+            action === "Edit details" ||
+            forms[action].length > 5
+          }
           title={action}
           close={() => setAction("")}
         >
@@ -396,8 +407,6 @@ export default function Transports() {
             {action === "Update price" && (
               <p className="text-muted col-span-full">
                 Current price · {money(initial.base_price, initial.currency)}.
-                Changes can affect linked itineraries. The server applies the
-                difference.
               </p>
             )}
           </RecordForm>

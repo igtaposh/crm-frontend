@@ -56,3 +56,8 @@
     animation-duration: 0s;
   }
 }
+
+/* Keep the save controls visible when a drawer contains a long form. */
+.record-drawer > form > .record-actions {
+  @apply sticky -bottom-5 z-10 -mx-5 -mb-5 border-t border-line bg-panel px-5 py-4 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6;
+}

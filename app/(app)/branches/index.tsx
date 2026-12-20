@@ -15,29 +15,21 @@ import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
+const detailFields: Field[] = [
+  { name: "branch_name", required: true },
+  { name: "email", type: "email" },
+  { name: "phone" },
+  { name: "address", type: "textarea" },
+  { name: "city", required: true },
+  { name: "state", required: true },
+  { name: "country" },
+  { name: "gstin" },
+  { name: "is_head_office", required: true, type: "boolean" },
+];
+
 const forms: Record<string, Field[]> = {
-  "Create branch": [
-    { name: "branch_name", required: true },
-    { name: "email", type: "email" },
-    { name: "phone" },
-    { name: "address", type: "textarea" },
-    { name: "city", required: true },
-    { name: "state", required: true },
-    { name: "country" },
-    { name: "gstin" },
-    { name: "is_head_office", required: true, type: "boolean" },
-  ],
-  "Edit details": [
-    { name: "branch_name" },
-    { name: "email", type: "email" },
-    { name: "phone" },
-    { name: "address", type: "textarea" },
-    { name: "city" },
-    { name: "state" },
-    { name: "country" },
-    { name: "gstin" },
-    { name: "is_head_office", type: "boolean" },
-  ],
+  "Create branch": detailFields,
+  "Edit details": detailFields,
   "Change status": [
     { name: "status", required: true, choices: ["active", "inactive"] },
   ],
@@ -259,7 +251,11 @@ export default function Branches() {
       )}
       {action && (
         <Popup
-          drawer={forms[action].length > 5}
+          drawer={
+            action.startsWith("Create ") ||
+            action === "Edit details" ||
+            forms[action].length > 5
+          }
           title={action}
           close={() => setAction("")}
         >

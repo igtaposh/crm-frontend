@@ -17,48 +17,20 @@ import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
+import { itineraryFields } from "./fields";
 import StatusBadge from "@/components/StatusBadge";
+const dayFields: Field[] = [
+  { name: "day_number", required: true, type: "number" },
+  { name: "title" },
+  { name: "description", type: "textarea" },
+  { name: "starting_point" },
+  { name: "ending_point" },
+  { name: "distance_km", type: "number" },
+  { name: "travel_duration" },
+];
 const forms: Record<string, Field[]> = {
-  "Create itinerary": [
-    { name: "branch_id", required: true, type: "uuid" },
-    { name: "destination_ids", required: true, type: "lines" },
-    { name: "hotel_ids", required: true, type: "lines" },
-    { name: "transport", type: "uuid" },
-    { name: "policy", type: "uuid" },
-    { name: "term", type: "uuid" },
-    { name: "name", required: true },
-    { name: "start_date", required: true, type: "date" },
-    { name: "end_date", required: true, type: "date" },
-    { name: "adults", required: true, type: "number" },
-    { name: "childs", required: true, type: "number" },
-    { name: "cover_image_link", type: "url" },
-    { name: "images_link", type: "lines" },
-    { name: "notes", type: "textarea" },
-    { name: "base_price", type: "number" },
-    { name: "currency" },
-    { name: "inclusions", type: "lines" },
-    { name: "exclusions", type: "lines" },
-  ],
-  "Edit details": [
-    { name: "branch_id", required: true, type: "uuid" },
-    { name: "destination_ids", required: true, type: "lines" },
-    { name: "hotel_ids", required: true, type: "lines" },
-    { name: "transport", type: "uuid" },
-    { name: "policy", type: "uuid" },
-    { name: "term", type: "uuid" },
-    { name: "name", required: true },
-    { name: "start_date", required: true, type: "date" },
-    { name: "end_date", required: true, type: "date" },
-    { name: "adults", required: true, type: "number" },
-    { name: "childs", required: true, type: "number" },
-    { name: "cover_image_link", type: "url" },
-    { name: "images_link", type: "lines" },
-    { name: "notes", type: "textarea" },
-    { name: "base_price", required: true, type: "number" },
-    { name: "currency" },
-    { name: "inclusions", type: "lines" },
-    { name: "exclusions", type: "lines" },
-  ],
+  "Create itinerary": itineraryFields(),
+  "Edit details": itineraryFields(),
   "Change status": [
     {
       name: "status",
@@ -66,24 +38,8 @@ const forms: Record<string, Field[]> = {
       choices: ["active", "inactive", "suspended"],
     },
   ],
-  "Add day": [
-    { name: "day_number", required: true, type: "number" },
-    { name: "title" },
-    { name: "description", type: "textarea" },
-    { name: "starting_point" },
-    { name: "ending_point" },
-    { name: "distance_km", type: "number" },
-    { name: "travel_duration" },
-  ],
-  "Edit day": [
-    { name: "day_number", required: true, type: "number" },
-    { name: "title" },
-    { name: "description", type: "textarea" },
-    { name: "starting_point" },
-    { name: "ending_point" },
-    { name: "distance_km", type: "number" },
-    { name: "travel_duration" },
-  ],
+  "Add day": dayFields,
+  "Edit day": dayFields,
 };
 export default function Itineraries() {
   const auth = useAppSelector((s) => s.auth!);
@@ -144,19 +100,30 @@ export default function Itineraries() {
         values.destination_ids = row.destinations.map(
           (d: Row) => d.destination_id || d.id,
         );
-      if (row.hotels) values.hotel_ids = row.hotels.map((h: Row) => h.id);
-      if (
-        fields.some((field) =>
-          [
-            "branch_id",
-            "destination_ids",
-            "assigned_to",
-            "itinerary_id",
-          ].includes(field),
-        )
-      ) {
+      if (fields.includes("destination_ids")) {
+        values.currency = (row.currency || "INR").toUpperCase();
+        values.base_price = row.base_price ?? 0;
         const result = await api.get("/itinerary/form-options");
         Object.assign(choices, result.data.data);
+        if (row.id) {
+          const details = (await api.get(`/itinerary/me/${row.id}`)).data.data;
+          values.days = details.days || [];
+          for (const [key, saved] of [
+            ["policy_ids", details.policies || []],
+            ["term_ids", details.terms || []],
+          ] as const) {
+            values[key] = saved.map((item: Row) => item.id);
+            const available = choices[key] || [];
+            choices[key] = [...available];
+            for (const item of saved) {
+              if (!available.some((option) => option.id === item.id))
+                choices[key].push({
+                  ...item,
+                  title: `${item.title} (unavailable)`,
+                });
+            }
+          }
+        }
       }
       setOptions(choices);
       setInitial(values);
@@ -202,9 +169,10 @@ export default function Itineraries() {
     async function load_details() {
       try {
         const result: Row = {};
-        result.days = (await api.get(`/day/all/${id}`)).data.data;
+
         result.package = (await api.get(`/itinerary/me/${id}`)).data.data;
 
+        result.days = result.package.days || [];
         if (active) setRelated(result);
       } catch (e) {
         if (active) setDetailError(message(e));
@@ -367,8 +335,9 @@ export default function Itineraries() {
                       {display(row.destinations)}
                     </span>
                     <p className="text-muted line-clamp-2">
-                      {row.total_days} days · {row.adults} adults · {row.childs}{" "}
-                      children · {row.hotels.length} hotels
+                      {row.total_days
+                        ? `${row.total_days} planned days`
+                        : "No days planned"}
                     </p>
                     {row.base_price != null && (
                       <strong className="font-semibold tracking-tight">
@@ -386,9 +355,6 @@ export default function Itineraries() {
                 "name",
                 "destinations",
                 "total_days",
-                "adults",
-                "childs",
-                "hotels",
                 "base_price",
                 "status",
               ]}
@@ -427,7 +393,17 @@ export default function Itineraries() {
                   type="button"
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
                   disabled={preparing}
-                  onClick={() => edit("Add day", {})}
+                  onClick={() =>
+                    edit("Add day", {
+                      day_number:
+                        Math.max(
+                          0,
+                          ...(related.days || []).map(
+                            (day: Row) => day.day_number,
+                          ),
+                        ) + 1,
+                    })
+                  }
                 >
                   Add day
                 </button>
@@ -447,7 +423,7 @@ export default function Itineraries() {
             <Details row={selected} />
             <ErrorMessage text={detailError} />
             <h3 className="text-[15px] font-semibold tracking-tight">
-              Route & stays
+              Destinations
             </h3>
             <ol>
               {selected.destinations.map((d: Row) => (
@@ -458,14 +434,6 @@ export default function Itineraries() {
                   <p className="text-muted">
                     {d.state}, {d.country}
                   </p>
-                  {selected.hotels
-                    .filter((h: Row) => h.destinations === d.id)
-                    .map((h: Row) => (
-                      <p className="text-muted" key={h.id}>
-                        Check-in {h.checkin_order} ·{" "}
-                        <RecordValue row={h} field="name" /> · {h.stars} stars
-                      </p>
-                    ))}
                 </li>
               ))}
             </ol>
@@ -481,7 +449,9 @@ export default function Itineraries() {
                   Day {day.day_number} · {day.title}
                 </strong>
                 <p className="text-muted">
-                  {day.starting_point} → {day.ending_point}{" "}
+                  {[day.starting_point, day.ending_point]
+                    .filter(Boolean)
+                    .join(" → ")}{" "}
                   {day.distance_km != null && `${day.distance_km} km`}{" "}
                   {day.travel_duration}
                 </p>
@@ -497,14 +467,22 @@ export default function Itineraries() {
                 )}
               </div>
             ))}
-            {["transport", "policy", "term"].map(
+            {["policies", "terms"].map(
               (key) =>
-                related.package?.[key] && (
-                  <section key={key}>
-                    <h3 className="text-[15px] font-semibold tracking-tight capitalize mb-3">
-                      {key}
-                    </h3>
-                    <Details row={related.package[key]} />
+                related.package?.[key]?.length > 0 && (
+                  <section key={key} className="grid gap-3">
+                    <h3 className="font-semibold capitalize">{key}</h3>
+                    {related.package[key].map((item: Row) => (
+                      <div
+                        key={item.id}
+                        className="rounded-lg border border-line p-3"
+                      >
+                        <strong>{item.title}</strong>
+                        <p className="whitespace-pre-line text-sm text-muted">
+                          {item.description}
+                        </p>
+                      </div>
+                    ))}
                   </section>
                 ),
             )}
@@ -513,7 +491,11 @@ export default function Itineraries() {
       )}
       {action && (
         <Popup
-          drawer={forms[action].length > 5}
+          drawer={
+            action.startsWith("Create ") ||
+            action === "Edit details" ||
+            forms[action].length > 5
+          }
           title={action}
           close={() => setAction("")}
         >
@@ -531,14 +513,7 @@ export default function Itineraries() {
             options={options}
             save={save_itineraries}
             cancel={() => setAction("")}
-          >
-            {action === "Edit details" && (
-              <p className="text-muted col-span-full">
-                Use the current package price before hotel adjustments. The
-                server applies the hotel difference once.
-              </p>
-            )}
-          </RecordForm>
+          />
         </Popup>
       )}
     </div>

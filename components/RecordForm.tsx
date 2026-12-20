@@ -4,7 +4,9 @@ import { message } from "@/api/base_url";
 import { dateInput, label, type Row, title } from "@/constraints/records";
 import Button from "./Button";
 import ErrorMessage from "./Error";
+import HotelStars from "./HotelStars";
 import Input from "./Input";
+import ItineraryDays, { newDay, dayPayload } from "./ItineraryDays";
 import OrderedList from "./OrderedList";
 import RecordSelect from "./RecordSelect";
 
@@ -36,17 +38,6 @@ function normalizeImageUrls(value: unknown) {
     .filter(Boolean);
 }
 
-function relationId(value: unknown) {
-  if (typeof value === "string" || typeof value === "number")
-    return String(value);
-  if (value && typeof value === "object") {
-    const record = value as Record<string, unknown>;
-    const id = record.destination_id ?? record.id;
-    return typeof id === "string" || typeof id === "number" ? String(id) : "";
-  }
-  return "";
-}
-
 export type Field = {
   name: string;
   required?: boolean;
@@ -60,6 +51,8 @@ export default function RecordForm({
   initial = {},
   options = {},
   save,
+  submitLabel = "Save changes",
+  externalFormId,
   cancel,
   children,
 }: {
@@ -68,6 +61,8 @@ export default function RecordForm({
   initial?: Row;
   options?: Record<string, Row[]>;
   save: (data: Row) => Promise<void>;
+  submitLabel?: string;
+  externalFormId?: string;
   cancel: () => void;
   children?: React.ReactNode;
 }) {
@@ -119,9 +114,11 @@ export default function RecordForm({
     [],
   );
   const [destinations, setDestinations] = useState<string[]>(
-      initial.destination_ids || [],
-    ),
-    [hotels, setHotels] = useState<string[]>(initial.hotel_ids || []);
+    initial.destination_ids || [],
+  );
+  const [days, setDays] = useState<Row[]>(
+    () => initial.days ?? (initial.tripStart ? [newDay(1)] : []),
+  );
   const [permissions, setPermissions] = useState<string[]>(
     initial.permissions || [],
   );
@@ -145,8 +142,30 @@ export default function RecordForm({
       else if (name === "images_link")
         data[name] = galleryImages.map((image) => image.url).filter(Boolean);
       else if (name === "destination_ids") data[name] = destinations;
-      else if (name === "hotel_ids") data[name] = hotels;
-      else if (name === "permissions") data[name] = permissions;
+      else if (name === "days") {
+        const entries = dayPayload(days);
+        if (
+          new Set(entries.map((day) => day.day_number)).size !== entries.length
+        ) {
+          setError("Day numbers must be unique.");
+          return;
+        }
+        data.days = entries;
+        data.removed_day_ids = (initial.days || [])
+          .filter(
+            (old: Row) => old.id && !entries.some((day) => day.id === old.id),
+          )
+          .map((day: Row) => day.id);
+      } else if (name === "policy_ids" || name === "term_ids") {
+        const selected = form.getAll(name);
+        const saved = initial[name];
+        if (
+          !saved ||
+          saved.length !== selected.length ||
+          selected.some((id) => !saved.includes(id))
+        )
+          data[name] = selected;
+      } else if (name === "permissions") data[name] = permissions;
       else if (type === "boolean") data[name] = form.has(name);
       else if (type === "lines")
         data[name] = value
@@ -175,12 +194,7 @@ export default function RecordForm({
         setError(`Please enter ${label(name)}`);
         return;
       }
-      if (
-        required &&
-        name !== "hotel_ids" &&
-        Array.isArray(data[name]) &&
-        !data[name].length
-      ) {
+      if (required && Array.isArray(data[name]) && !data[name].length) {
         setError(`Select at least one item for ${label(name)}`);
         return;
       }
@@ -230,7 +244,11 @@ export default function RecordForm({
     }
   }
   return (
-    <form className="grid w-full gap-4 sm:grid-cols-2" onSubmit={submit}>
+    <form
+      id={externalFormId}
+      className="grid w-full min-w-0 gap-4 sm:grid-cols-2"
+      onSubmit={submit}
+    >
       {children}
       {fields.map(({ name, type, choices, required, readOnly }) => {
         const value = initial[name] ?? "";
@@ -240,12 +258,59 @@ export default function RecordForm({
             ? String(value)
             : "");
         const fieldLabel =
-          name === "password_hash" && fields.some((f) => f.name === "password")
-            ? "New password"
-            : name === "password"
-              ? "Current password"
-              : label(name);
+          name === "operator" && imagePurpose === "transports"
+            ? "Vendor"
+            : name === "password_hash" &&
+                fields.some((f) => f.name === "password")
+              ? "New password"
+              : name === "password"
+                ? "Current password"
+                : label(name);
         const caption = fieldLabel + (required ? " *" : "");
+        if (name === "stars" && imagePurpose === "hotels")
+          return <HotelStars key={name} initial={Number(value)} />;
+        if (name === "days")
+          return (
+            <ItineraryDays
+              key={name}
+              days={days}
+              change={setDays}
+              startDate={initial.tripStart}
+            />
+          );
+        if (name === "policy_ids" || name === "term_ids") {
+          const heading = name === "policy_ids" ? "Policies" : "Terms";
+          const records = options[name] || [];
+          return (
+            <fieldset key={name} className="min-w-0">
+              <legend className="mb-2 text-[13px] font-medium">
+                {heading}
+              </legend>
+              <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-line bg-panel p-3">
+                {records.length === 0 && (
+                  <p className="text-xs text-muted">
+                    No active {heading.toLowerCase()} available.
+                  </p>
+                )}
+                {records.map((record) => (
+                  <label
+                    key={record.id}
+                    className="flex items-start gap-2 text-sm"
+                  >
+                    <input
+                      type="checkbox"
+                      className="mt-0.5 size-4 shrink-0 accent-primary"
+                      name={name}
+                      value={record.id}
+                      defaultChecked={initial[name]?.includes(record.id)}
+                    />
+                    <span className="break-words">{record.title}</span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          );
+        }
         if (name === "permissions")
           return (
             <fieldset key={name} className="col-span-full">
@@ -291,51 +356,22 @@ export default function RecordForm({
               )}
             </fieldset>
           );
-        if (name === "destination_ids" || name === "hotel_ids") {
-          const hotel = name === "hotel_ids";
+        if (name === "destination_ids")
           return (
-            <fieldset key={name} className="col-span-full">
-              <legend className="mb-2 font-semibold">
-                {label(name)} · {hotel ? "Check-in" : "Visit"} order
+            <fieldset key={name} className="col-span-full min-w-0">
+              <legend className="mb-2 text-[13px] font-medium">
+                {caption}
+                {imagePurpose !== "transports" && " · Visit order"}
               </legend>
               <OrderedList
                 name={label(name)}
-                ids={hotel ? hotels : destinations}
-                options={
-                  hotel
-                    ? options.hotel_ids?.filter((h) =>
-                        destinations.some(
-                          (id) => String(id) === relationId(h.destinations),
-                        ),
-                      )
-                    : options.destination_ids
-                }
-                kind={hotel ? "hotel" : "destination"}
-                change={(ids) => {
-                  if (hotel) setHotels(ids);
-                  else {
-                    setDestinations(ids);
-                    if (options.hotel_ids)
-                      setHotels(
-                        hotels.filter((id) =>
-                          ids.some(
-                            (destinationId) =>
-                              String(destinationId) ===
-                              relationId(
-                                options.hotel_ids?.find(
-                                  (hotelOption) =>
-                                    String(hotelOption.id) === String(id),
-                                )?.destinations,
-                              ),
-                          ),
-                        ),
-                      );
-                  }
-                }}
+                ids={destinations}
+                options={options.destination_ids}
+                kind="destination"
+                change={setDestinations}
               />
             </fieldset>
           );
-        }
         if (type === "boolean")
           return (
             <label
@@ -358,7 +394,9 @@ export default function RecordForm({
               key={name}
             >
               <legend className="text-[13px] font-medium">{caption}</legend>
-              <div className="grid w-full gap-3">
+              <div
+                className={`grid w-full gap-3 ${imagePurpose === "itineraries" && galleryImages.length > 1 ? "sm:grid-cols-2" : ""}`}
+              >
                 {galleryImages.map((image, index) => {
                   const removeImage = () => {
                     if (galleryPreviewUrls.current.delete(image.preview))
@@ -383,7 +421,7 @@ export default function RecordForm({
                   return (
                     <div
                       className={`relative w-full overflow-hidden rounded-xl border border-line bg-panel ${
-                        image.preview ? "h-56" : "min-h-44 border-dashed"
+                        image.preview ? "h-44" : "border-dashed"
                       }`}
                       key={image.id}
                     >
@@ -434,7 +472,7 @@ export default function RecordForm({
                             className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"
                             aria-hidden="true"
                           />
-                          <div className="absolute inset-x-0 bottom-0 flex justify-center gap-2 p-3">
+                          <div className="absolute inset-x-0 bottom-0 flex flex-wrap justify-center gap-2 p-3">
                             <button
                               type="button"
                               className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-black/55 px-3 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/75 focus:outline-2 focus:outline-offset-2 focus:outline-white disabled:opacity-60"
@@ -462,7 +500,7 @@ export default function RecordForm({
                         <>
                           <button
                             type="button"
-                            className="flex min-h-44 w-full flex-col items-center justify-center gap-2 bg-canvas text-sm font-medium text-muted transition-colors hover:text-primary focus:outline-2 focus:outline-inset focus:outline-primary disabled:opacity-60"
+                            className="flex min-h-24 w-full flex-col items-center justify-center gap-2 bg-canvas text-sm font-medium text-muted transition-colors hover:text-primary focus:outline-2 focus:outline-inset focus:outline-primary disabled:opacity-60"
                             disabled={busy}
                             onClick={() =>
                               galleryFileInputs.current.get(image.id)?.click()
@@ -516,7 +554,7 @@ export default function RecordForm({
         if (type === "lines" || type === "textarea")
           return (
             <label
-              className="min-w-0 text-[13px] font-medium grid content-start gap-1.5 col-span-full"
+              className={`min-w-0 text-[13px] font-medium grid content-start gap-1.5 ${["inclusions", "exclusions"].includes(name) ? "" : "col-span-full"}`}
               key={name}
             >
               {caption}
@@ -534,7 +572,10 @@ export default function RecordForm({
           const preview =
             coverImagePreview || (!coverImageRemoved ? value : "");
           return (
-            <div className="w-147.5 grid content-start gap-1.5" key={name}>
+            <div
+              className="col-span-full min-w-0 grid content-start gap-1.5"
+              key={name}
+            >
               <span className="text-[13px] font-medium">{caption}</span>
               <input
                 ref={coverImageInput}
@@ -572,7 +613,7 @@ export default function RecordForm({
                       className="pointer-events-none absolute inset-0 bg-gradient-to-t from-black/70 via-black/10 to-transparent"
                       aria-hidden="true"
                     />
-                    <div className="absolute inset-x-0 bottom-0 flex justify-center gap-2 p-3">
+                    <div className="absolute inset-x-0 bottom-0 flex flex-wrap justify-center gap-2 p-3">
                       <button
                         type="button"
                         className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-black/55 px-3 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/75 focus:outline-2 focus:outline-offset-2 focus:outline-white disabled:opacity-60"
@@ -663,7 +704,7 @@ export default function RecordForm({
         if (choices || options[name])
           return (
             <label
-              className="min-w-0 text-[13px] font-medium grid content-start gap-1.5"
+              className={`min-w-0 text-[13px] font-medium grid content-start gap-1.5 ${fields.length === 1 ? "col-span-full" : ""}`}
               key={name}
             >
               {caption}
@@ -693,50 +734,56 @@ export default function RecordForm({
             </label>
           );
         return (
-          <Input
+          <div
             key={name}
-            name={name}
-            label={fieldLabel + (type === "uuid" ? " ID" : "")}
-            type={type === "uuid" ? "text" : type}
-            required={required && !clear}
-            readOnly={readOnly}
-            min={
-              type === "number" && !["longitude", "latitude"].includes(name)
-                ? 0
-                : undefined
+            className={
+              (name === "name" && imagePurpose === "itineraries") ||
+              (name === "title" && fields.length === 2) ||
+              fields.length === 1
+                ? "col-span-full"
+                : "min-w-0"
             }
-            pattern={
-              name === "phone"
-                ? "[6-9][0-9]{9}"
-                : name === "currency"
-                  ? "[a-zA-Z]{3}"
-                  : type === "uuid"
-                    ? "[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"
-                    : undefined
-            }
-            step={
-              ["latitude", "longitude", "amount", "distance_km"].includes(name)
-                ? "any"
-                : undefined
-            }
-            defaultValue={type === "date" ? dateInput(value) : value}
-            placeholder={clear ? "Leave blank to unassign" : undefined}
-          />
+          >
+            <Input
+              name={name}
+              label={fieldLabel + (type === "uuid" ? " ID" : "")}
+              type={type === "uuid" ? "text" : type}
+              required={required && !clear}
+              readOnly={readOnly}
+              min={type === "number" ? 0 : undefined}
+              pattern={
+                name === "phone"
+                  ? "[6-9][0-9]{9}"
+                  : name === "currency"
+                    ? "[a-zA-Z]{3}"
+                    : type === "uuid"
+                      ? "[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"
+                      : undefined
+              }
+              step={
+                ["amount", "distance_km"].includes(name) ? "any" : undefined
+              }
+              defaultValue={type === "date" ? dateInput(value) : value}
+              placeholder={clear ? "Leave blank to unassign" : undefined}
+            />
+          </div>
         );
       })}
-      <div className="col-span-full grid min-w-0 grid-cols-1 gap-5">
+      <div className="col-span-full grid min-w-0 grid-cols-1 gap-3 record-actions">
         <ErrorMessage text={error} />
-        <div className="flex flex-wrap items-center gap-3 justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={busy}
-            onClick={cancel}
-          >
-            Cancel
-          </Button>
-          <Button loading={busy}>Save changes</Button>
-        </div>
+        {!externalFormId && (
+          <div className="flex flex-wrap items-center gap-3 justify-end">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy}
+              onClick={cancel}
+            >
+              Cancel
+            </Button>
+            <Button loading={busy}>{submitLabel}</Button>
+          </div>
+        )}
       </div>
     </form>
   );

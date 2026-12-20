@@ -16,7 +16,9 @@ export default function Workspace({
   children: React.ReactNode;
 }) {
   const dispatch = useDispatch(),
-    path = usePathname().split("/")[1];
+    pathname = usePathname(),
+    path = pathname.split("/")[1];
+  const planner = /^\/queries\/[^/]+\/?$/.test(pathname);
   const current = useAppSelector((s) => s.auth),
     compact = useAppSelector((s) => s.navigation.collapsed);
   useEffect(() => {
@@ -32,7 +34,11 @@ export default function Workspace({
         <Navbar />
         <main
           key={path}
-          className="motion-safe:animate-appear mx-auto max-w-[1700px] p-4 md:p-7"
+          className={
+            planner
+              ? "min-w-0"
+              : "motion-safe:animate-appear mx-auto max-w-[1700px] p-4 md:p-7"
+          }
         >
           {allowed(auth, path) ? (
             children

@@ -115,7 +115,7 @@ export default function Navbar() {
         <PanelLeft size={20} />
       </button>
       <strong className="font-semibold tracking-tight text-base truncate mr-auto">
-        {pages.find((i) => `/${i.path}` === path)?.title}
+        {pages.find((i) => i.path === path.split("/")[1])?.title}
       </strong>
       <button
         type="button"

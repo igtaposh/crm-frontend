@@ -21,7 +21,7 @@ export default function Popup({
     <dialog
       ref={ref}
       aria-label={title}
-      className={`max-w-full bg-panel p-5 text-ink shadow-xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-xs sm:p-6 ${drawer ? "my-0 mr-0 ml-auto h-dvh max-h-dvh w-full sm:w-160 motion-safe:animate-slide-in" : "m-auto max-h-[92dvh] w-[94vw] rounded-2xl sm:w-122.5 motion-safe:animate-appear"}`}
+      className={`max-w-full bg-panel p-5 text-ink shadow-xl backdrop:bg-slate-950/50 backdrop:backdrop-blur-xs sm:p-6 ${drawer ? "record-drawer scroll-py-24 my-0 mr-0 ml-auto h-dvh max-h-dvh w-full sm:w-160 motion-safe:animate-slide-in" : "m-auto max-h-[92dvh] w-[94vw] rounded-2xl sm:w-122.5 motion-safe:animate-appear"}`}
       onCancel={(e) => {
         e.preventDefault();
         close();
@@ -39,7 +39,9 @@ export default function Popup({
         }
       }}
     >
-      <div className="flex w-full flex-wrap items-center gap-3 justify-between mb-5">
+      <div
+        className={`flex flex-wrap items-center gap-3 justify-between mb-5 ${drawer ? "sticky -top-5 sm:-top-6 z-20 -mx-5 -mt-5 px-5 sm:-mx-6 sm:-mt-6 sm:px-6 py-4 border-b border-line bg-panel" : ""}`}
+      >
         <h2 className="text-lg font-semibold tracking-tight">{title}</h2>
         <button
           type="button"

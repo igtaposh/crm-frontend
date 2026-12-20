@@ -187,7 +187,11 @@ export default function Settings() {
         )}
       </div>
       {mode && (
-        <Popup title={mode} close={() => setMode("")}>
+        <Popup
+          drawer={mode === "Edit profile" || mode === "Request changes"}
+          title={mode}
+          close={() => setMode("")}
+        >
           <RecordForm
             fields={forms[mode]}
             initial={mode === "Edit profile" ? user : {}}

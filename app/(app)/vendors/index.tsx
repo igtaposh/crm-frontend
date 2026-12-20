@@ -16,25 +16,18 @@ import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
+const detailFields: Field[] = [
+  { name: "name", required: true },
+  { name: "email", type: "email" },
+  { name: "phone", required: true },
+  { name: "address", type: "textarea" },
+  { name: "notes", type: "textarea" },
+  { name: "destination_ids", required: true, type: "lines" },
+];
+
 const forms: Record<string, Field[]> = {
-  "Create hotel vendor": [
-    { name: "branch_id", type: "uuid" },
-    { name: "name", required: true },
-    { name: "email", type: "email" },
-    { name: "phone", required: true },
-    { name: "address", type: "textarea" },
-    { name: "notes", type: "textarea" },
-    { name: "destination_ids", required: true, type: "lines" },
-  ],
-  "Edit details": [
-    { name: "branch_id", type: "uuid" },
-    { name: "name" },
-    { name: "email", type: "email" },
-    { name: "phone" },
-    { name: "address", type: "textarea" },
-    { name: "notes", type: "textarea" },
-    { name: "destination_ids", type: "lines" },
-  ],
+  "Create hotel vendor": detailFields,
+  "Edit details": detailFields,
   "Change status": [
     { name: "status", required: true, choices: ["active", "inactive"] },
     { name: "notes", type: "textarea" },
@@ -98,8 +91,6 @@ export default function Vendors() {
         values.destination_ids = row.destinations.map(
           (d: Row) => d.destination_id || d.id,
         );
-      if (fields.includes("branch_id") && can(auth, "branches", "read"))
-        choices.branch_id = (await api.get("/branch/all")).data.data;
       if (
         fields.includes("destination_ids") &&
         can(auth, "destinations", "read")
@@ -307,7 +298,9 @@ export default function Vendors() {
                 <DeleteRecord
                   label="hotel vendor"
                   name={title(selected)}
-                  remove={() => api.delete(`/hotel-vendor/delete/${selected.id}`)}
+                  remove={() =>
+                    api.delete(`/hotel-vendor/delete/${selected.id}`)
+                  }
                   onDeleted={() => {
                     closeDetails();
                     reload((n) => n + 1);
@@ -333,7 +326,11 @@ export default function Vendors() {
       )}
       {action && (
         <Popup
-          drawer={forms[action].length > 5}
+          drawer={
+            action.startsWith("Create ") ||
+            action === "Edit details" ||
+            forms[action].length > 5
+          }
           title={action}
           close={() => setAction("")}
         >

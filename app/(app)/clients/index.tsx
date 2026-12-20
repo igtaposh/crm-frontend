@@ -16,39 +16,27 @@ import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
+const detailFields: Field[] = [
+  {
+    name: "client_type",
+    required: true,
+    choices: ["individual", "agent", "corporate"],
+  },
+  { name: "name", required: true },
+  { name: "company_name" },
+  { name: "email", type: "email" },
+  { name: "phone" },
+  { name: "gstin" },
+  { name: "address", type: "textarea" },
+  { name: "city" },
+  { name: "state" },
+  { name: "country" },
+  { name: "notes", type: "textarea" },
+];
+
 const forms: Record<string, Field[]> = {
-  "Create client": [
-    { name: "branch_id", type: "uuid" },
-    { name: "client_type", choices: ["individual", "agent", "corporate"] },
-    { name: "name", required: true },
-    { name: "company_name" },
-    { name: "email", type: "email" },
-    { name: "phone" },
-    { name: "gstin" },
-    { name: "address", type: "textarea" },
-    { name: "city", required: true },
-    { name: "state", required: true },
-    { name: "country" },
-    { name: "notes", type: "textarea" },
-  ],
-  "Edit details": [
-    { name: "branch_id", type: "uuid" },
-    {
-      name: "client_type",
-      required: true,
-      choices: ["individual", "agent", "corporate"],
-    },
-    { name: "name", required: true },
-    { name: "company_name" },
-    { name: "email", type: "email" },
-    { name: "phone" },
-    { name: "gstin" },
-    { name: "address", type: "textarea" },
-    { name: "city", required: true },
-    { name: "state", required: true },
-    { name: "country" },
-    { name: "notes", type: "textarea" },
-  ],
+  "Create client": detailFields,
+  "Edit details": detailFields,
   "Change status": [
     { name: "status", required: true, choices: ["active", "inactive"] },
   ],
@@ -69,9 +57,7 @@ export default function Clients() {
     visible = filtered.slice((page - 1) * 12, page * 12);
 
   const [action, setAction] = useState(""),
-    [options, setOptions] = useState<Record<string, Row[]>>({}),
-    [initial, setInitial] = useState<Row>({}),
-    [preparing, setPreparing] = useState(false);
+    [initial, setInitial] = useState<Row>({});
   const [related, setRelated] = useState<Row>({}),
     [detailError, setDetailError] = useState("");
   useEffect(() => {
@@ -101,23 +87,9 @@ export default function Clients() {
     get_clients();
     return () => controller.abort();
   }, [read, refresh]);
-  async function edit(mode: string, row: Row = {}) {
-    setPreparing(true);
-    const choices: Record<string, Row[]> = {};
-    const fields = forms[mode].map((f) => f.name);
-    try {
-      const values = { ...row };
-      if (fields.includes("branch_id") && can(auth, "branches", "read"))
-        choices.branch_id = (await api.get("/branch/all")).data.data;
-      setOptions(choices);
-      setInitial(values);
-      setAction(mode);
-    } catch (err) {
-      setError(message(err));
-      closeDetails();
-    } finally {
-      setPreparing(false);
-    }
+  function edit(mode: string, row: Row = {}) {
+    setInitial({ client_type: "individual", ...row });
+    setAction(mode);
   }
   async function save_clients(body: Row) {
     if (action === "Create client") await api.post("/client/create", body);
@@ -179,7 +151,6 @@ export default function Clients() {
             <button
               type="button"
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 bg-primary-hover px-4 py-2.5 text-white hover:brightness-110 dark:bg-primary dark:text-sidebar"
-              disabled={preparing}
               onClick={() => edit("Create client")}
             >
               <Plus size={16} />
@@ -201,7 +172,6 @@ export default function Clients() {
           </button>
         </div>
       )}
-      {preparing && <Skeleton />}
       {!read && (
         <div className="min-w-0 rounded-2xl border border-line bg-panel shadow-xs p-10 text-center text-muted">
           Your access does not include listing records.
@@ -299,7 +269,6 @@ export default function Clients() {
                 <button
                   type="button"
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
-                  disabled={preparing}
                   onClick={() => edit("Edit details", selected)}
                 >
                   Edit details
@@ -309,7 +278,6 @@ export default function Clients() {
                 <button
                   type="button"
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
-                  disabled={preparing}
                   onClick={() => edit("Change status", selected)}
                 >
                   Change status
@@ -376,14 +344,17 @@ export default function Clients() {
       )}
       {action && (
         <Popup
-          drawer={forms[action].length > 5}
+          drawer={
+            action.startsWith("Create ") ||
+            action === "Edit details" ||
+            forms[action].length > 5
+          }
           title={action}
           close={() => setAction("")}
         >
           <RecordForm
             fields={forms[action]}
             initial={initial}
-            options={options}
             save={save_clients}
             cancel={() => setAction("")}
           ></RecordForm>

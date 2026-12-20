@@ -42,6 +42,7 @@ export default function Details({ row }: { row: Row }) {
               v != null &&
               !key.endsWith("_deleted_at") &&
               key !== "creator_id" &&
+              !(key === "destination_ids" && row.vehicle_name) &&
               v !== "" &&
               !(key === "branch_id" && row.branch_name) &&
               !(key === "client" && row.client_name) &&

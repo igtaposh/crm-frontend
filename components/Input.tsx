@@ -20,7 +20,7 @@ export default function Input({
         {icon && <span className="absolute left-3 text-muted">{icon}</span>}
         <input
           {...props}
-          className={`w-full min-w-0 rounded-lg border border-line bg-panel py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60 ${icon ? "pl-10" : "pl-3"} ${type === "password" ? "pr-11" : "pr-3"}`}
+          className={`w-full min-w-0 rounded-lg border border-line bg-panel py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60 read-only:bg-soft read-only:text-muted ${icon ? "pl-10" : "pl-3"} ${type === "password" ? "pr-11" : "pr-3"}`}
           type={show ? "text" : type}
         />
         {type === "password" && (

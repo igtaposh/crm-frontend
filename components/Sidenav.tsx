@@ -8,7 +8,7 @@ import { useAppSelector } from "@/redux/hooks";
 import { useDispatch } from "react-redux";
 import { mobile } from "@/redux/slices/navigationSlice";
 export default function Sidenav() {
-  const path = usePathname(),
+  const path = usePathname().split("/")[1],
     auth = useAppSelector((s) => s.auth!),
     nav = useAppSelector((s) => s.navigation),
     dispatch = useDispatch();
@@ -45,11 +45,8 @@ export default function Sidenav() {
           {!compact && (
             <div className="min-w-0">
               <h2 className="text-lg font-semibold tracking-tight truncate text-white">
-                {auth.organization?.name || "Atlas"}
-              </h2>
-              <span className="text-[10px] uppercase tracking-[.19em]">
                 Uttara CRM
-              </span>
+              </h2>
             </div>
           )}
         </div>
@@ -70,9 +67,9 @@ export default function Sidenav() {
                     prefetch={false}
                     title={title}
                     aria-label={title}
-                    aria-current={path === `/${url}` ? "page" : undefined}
+                    aria-current={path === url ? "page" : undefined}
                     onClick={() => dispatch(mobile(false))}
-                    className={`flex items-center gap-3 transition-colors duration-200 py-2.5 px-3 mb-0.5 text-[13px] font-medium rounded-lg ${path === `/${url}` ? "bg-sidebar-active text-white" : "hover:bg-white/10"}`}
+                    className={`flex items-center gap-3 transition-colors duration-200 py-2.5 px-3 mb-0.5 text-[13px] font-medium rounded-lg ${path === url ? "bg-sidebar-active text-white" : "hover:bg-white/10"}`}
                   >
                     <Icon size={18} />
                     {!compact && title}

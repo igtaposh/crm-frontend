@@ -1,6 +1,6 @@
 "use client";
 import { useState, useEffect } from "react";
-import { useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import { Plus } from "lucide-react";
 import { api, message } from "@/api/base_url";
 import { useAppSelector } from "@/redux/hooks";
@@ -18,34 +18,26 @@ import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
 import PaymentForm from "@/components/PaymentForm";
+import Link from "next/link";
 import Bookings from "./Bookings";
+const tripFields: Field[] = [
+  { name: "date_from", required: true, type: "date" },
+  { name: "date_to", required: true, type: "date" },
+  { name: "adults", required: true, type: "number" },
+  { name: "childs", required: true, type: "number" },
+  { name: "destination_ids", required: true },
+];
+
 const forms: Record<string, Field[]> = {
   "Create query": [
-    { name: "branch_id", required: true, type: "uuid" },
     { name: "client", required: true, type: "uuid" },
-    { name: "travel_month", required: true },
-    { name: "date_from", required: true, type: "date" },
-    { name: "date_to", required: true, type: "date" },
-    { name: "adults", required: true, type: "number" },
-    { name: "childs", required: true, type: "number" },
-    { name: "remark", type: "textarea" },
-    { name: "itinerary_id", type: "uuid" },
-    { name: "assigned_to", type: "uuid" },
-    { name: "pickup_location" },
-    { name: "drop_location" },
-    { name: "destination_ids", required: true, type: "lines" },
-    { name: "currency" },
+    ...tripFields,
   ],
   "Edit details": [
-    { name: "travel_month", required: true },
-    { name: "date_from", required: true, type: "date" },
-    { name: "date_to", required: true, type: "date" },
-    { name: "adults", required: true, type: "number" },
-    { name: "childs", required: true, type: "number" },
-    { name: "remark", type: "textarea" },
+    ...tripFields,
     { name: "pickup_location" },
     { name: "drop_location" },
-    { name: "destination_ids", required: true, type: "lines" },
+    { name: "remark", type: "textarea" },
   ],
   "Change status": [
     {
@@ -68,6 +60,7 @@ const forms: Record<string, Field[]> = {
 export default function Queries() {
   const auth = useAppSelector((s) => s.auth!);
   const read = can(auth, "quaries", "read");
+  const router = useRouter();
   const create = can(auth, "quaries", "create");
   const update = can(auth, "quaries", "update");
 
@@ -135,15 +128,12 @@ export default function Queries() {
         values.destination_ids = row.destinations.map(
           (d: Row) => d.destination_id || d.id,
         );
+      if (mode === "Update price")
+        values.currency = (row.currency || "INR").toUpperCase();
       if (mode === "Update price" && row.itinerary_id) delete values.sub_total;
       if (
         fields.some((field) =>
-          [
-            "branch_id",
-            "destination_ids",
-            "assigned_to",
-            "itinerary_id",
-          ].includes(field),
+          ["destination_ids", "assigned_to", "itinerary_id"].includes(field),
         )
       ) {
         const result = await api.get("/quary/form-options");
@@ -160,7 +150,17 @@ export default function Queries() {
     }
   }
   async function save_queries(body: Row) {
-    if (action === "Create query") await api.post("/quary/create", body);
+    if (action === "Create query" || action === "Edit details") {
+      body.travel_month = new Date(
+        `${body.date_from}T12:00:00`,
+      ).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
+    }
+    if (action === "Create query") {
+      const result = await api.post("/quary/create", body);
+      setAction("");
+      router.push(`/queries/${result.data.data.id}`);
+      return;
+    }
     if (action === "Edit details")
       await api.patch(`/quary/update/${initial.id}`, body);
     if (action === "Change status")
@@ -242,7 +242,7 @@ export default function Queries() {
               type="button"
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 bg-primary-hover px-4 py-2.5 text-white hover:brightness-110 dark:bg-primary dark:text-sidebar"
               disabled={preparing}
-              onClick={() => edit("Create query")}
+              onClick={() => edit("Create query", { adults: 2, childs: 0 })}
             >
               <Plus size={16} />
               Create query
@@ -366,6 +366,12 @@ export default function Queries() {
               </p>
             ) : (
               <div className="flex flex-wrap items-center gap-3">
+                <Link
+                  className="rounded-lg bg-primary-hover px-4 py-2.5 text-sm font-semibold text-white"
+                  href={`/queries/${selected.id}`}
+                >
+                  Open planner
+                </Link>
                 {update && (
                   <button
                     type="button"
@@ -512,7 +518,11 @@ export default function Queries() {
       )}
       {action && (
         <Popup
-          drawer={forms[action].length > 5}
+          drawer={
+            action.startsWith("Create ") ||
+            action === "Edit details" ||
+            forms[action].length > 5
+          }
           title={action}
           close={() => setAction("")}
         >
@@ -524,9 +534,15 @@ export default function Queries() {
             }
             initial={initial}
             options={options}
+            submitLabel={action === "Create query" ? "Create query" : undefined}
             save={save_queries}
             cancel={() => setAction("")}
           >
+            {action === "Edit details" && initial.client_name && (
+              <p className="col-span-full text-sm font-medium">
+                {initial.client_name}
+              </p>
+            )}
             {action === "Update price" && (
               <p className="text-muted col-span-full">
                 With a linked itinerary, the server uses its price. Otherwise

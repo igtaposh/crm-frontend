@@ -420,15 +420,14 @@ export default function Bookings({
                       ? ""
                       : " · " +
                         r.vehicle_number +
-                        (r.attached ? " · Itinerary" : " · Route match")}
+                        (r.attached ? " · Selected for query" : " · Route match")}
                   </option>
                 ))}
               </select>
             </label>
             {!resources.length && (
               <p className="text-muted">
-                No matching {hotel ? "hotels" : "vehicles"}. Check the itinerary
-                and supplier records.
+                No matching {hotel ? "hotels" : "vehicles"}. Check the query selections and supplier records.
               </p>
             )}
             {selected && (
@@ -439,8 +438,7 @@ export default function Bookings({
                       "vehicle_type",
                       "vehicle_number",
                       "phone",
-                      "destination_from",
-                      "destination_to",
+                      "destination_names",
                       "operator",
                       "operator_phone",
                     ]

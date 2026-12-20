@@ -11,6 +11,28 @@ const permissions = ["read", "update", "delete"].map((action) => ({
   action,
 }));
 permissions.push(
+  ...["create", "read", "update"].map((action) => ({
+    module: "transports",
+    action,
+  })),
+  ...[
+    "destinations",
+    "operators",
+    "clients",
+    "vendors",
+    "branches",
+    "policies",
+    "terms",
+  ].flatMap((module) =>
+    ["read", "create", "update"].map((action) => ({ module, action })),
+  ),
+  { module: "hotels", action: "create" },
+  { module: "hotels", action: "read" },
+  { module: "hotels", action: "update" },
+  { module: "itineraries", action: "read" },
+  { module: "itineraries", action: "update" },
+  { module: "quaries", action: "create" },
+  { module: "itineraries", action: "create" },
   { module: "roles", action: "create" },
   { module: "roles", action: "update" },
   { module: "users", action: "create" },
@@ -26,6 +48,8 @@ const client = {
   permissions,
 };
 const query = {
+  adults: 2,
+  childs: 0,
   id: "query",
   quary_no: "Q-01",
   status: "pending",
@@ -71,13 +95,19 @@ const data = {
     },
   ],
 };
+let selections,
+  itineraryBody,
+  linkedTrip = null;
 let submitted,
   retries = 0;
 const server = createServer(async (req, res) => {
   res.setHeader("Access-Control-Allow-Origin", origin);
   res.setHeader("Access-Control-Allow-Credentials", "true");
   res.setHeader("Access-Control-Allow-Headers", "Content-Type, X-CRM");
-  res.setHeader("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS");
+  res.setHeader(
+    "Access-Control-Allow-Methods",
+    "GET,POST,PATCH,DELETE,OPTIONS",
+  );
   if (req.method === "OPTIONS") return res.end();
   if (req.method === "DELETE") {
     deleted.push(req.url);
@@ -92,6 +122,11 @@ const server = createServer(async (req, res) => {
     }
     res.setHeader("Content-Type", "application/json");
     return res.end(JSON.stringify({ success: true, message: "Deleted" }));
+  }
+  if (req.method === "PATCH" && req.url === "/api/quary/update/query") {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    submitted = JSON.parse(body);
   }
   if (req.method === "POST" && req.url === "/api/user/roles") {
     let body = "";
@@ -108,11 +143,157 @@ const server = createServer(async (req, res) => {
       let body = "";
       for await (const chunk of req) body += chunk;
       submitted = JSON.parse(body);
+      if (req.url === "/api/itinerary/create") itineraryBody = submitted;
     }
+  }
+  if (
+    req.method === "PATCH" &&
+    req.url === "/api/quary/assign/itinerary/query"
+  ) {
+    let body = "";
+    for await (const chunk of req) body += chunk;
+    selections = JSON.parse(body);
+    linkedTrip = selections.itinerary_id;
   }
   res.setHeader("Content-Type", "application/json");
   const result = {
     "/api/user/me": client,
+    "/api/transport/all": [
+      {
+        id: "van",
+        vehicle_name: "Coast Van",
+        vehicle_number: "KA01AB1234",
+        vehicle_type: "Van",
+        destination_ids: ["goa"],
+        destination_names: "Goa",
+        currency: "usd",
+        operator: "vendor",
+        base_price: 800,
+        status: "active",
+        price_valid_from: "2099-01-01",
+        price_valid_to: "2099-12-31",
+      },
+    ],
+    "/api/branch/all": [
+      { id: "branch", branch_name: "North", city: "Pune", state: "MH" },
+    ],
+    "/api/client/all": [
+      {
+        id: "guest",
+        name: "Guest",
+        client_type: "individual",
+        branch_id: "branch",
+      },
+    ],
+    "/api/hotel-vendor/all": [
+      {
+        id: "agency",
+        name: "Bay agency",
+        phone: "9876543210",
+        destinations: [{ id: "goa", title: "Goa" }],
+      },
+    ],
+    "/api/policy/all": [
+      { id: "policy", title: "Cancellation", description: "Details" },
+    ],
+    "/api/term/all": [{ id: "term", title: "Payment", description: "Details" }],
+    "/api/destination/all": [{ id: "goa", title: "Goa" }],
+    "/api/transport-operator/all": [{ id: "vendor", name: "Local Cars" }],
+    "/api/hotel/all": [
+      {
+        id: "sample",
+        name: "Bay Hotel",
+        stars: 3,
+        currency: "usd",
+        base_price: 150,
+        status: "active",
+      },
+    ],
+    "/api/itinerary/form-options": {
+      destination_ids: [{ id: "goa", title: "Goa" }],
+      policy_ids: [
+        { id: "p1", title: "Cancellation" },
+        { id: "p2", title: "Child policy" },
+      ],
+      term_ids: [
+        { id: "t1", title: "Deposit" },
+        { id: "t2", title: "Refunds" },
+      ],
+    },
+    "/api/itinerary/me/sample": {
+      policies: [{ id: "p1", title: "Cancellation" }],
+      terms: [{ id: "t1", title: "Deposit" }],
+      days: [
+        { id: "day1", day_number: 1, title: "Arrival", distance_km: "12.50" },
+      ],
+    },
+    "/api/itinerary/all": [
+      {
+        id: "sample",
+        name: "Test coast",
+        destinations: [{ id: "goa", title: "Goa", visit_order: 1 }],
+        inclusions: ["Breakfast"],
+        currency: "usd",
+        base_price: 400,
+        total_days: 1,
+        status: "active",
+      },
+    ],
+    "/api/itinerary/create": { id: "new-trip" },
+    "/api/quary/create": { id: "query" },
+    "/api/quary/form-options": {
+      client: [{ id: "guest", name: "Guest" }],
+      destination_ids: [{ id: "goa", title: "Goa" }],
+    },
+    "/api/quary/planner/query": {
+      query: {
+        ...query,
+        branch_id: null,
+        client_name: "Guest",
+        currency: "inr",
+        total_days: 4,
+        adults: 2,
+        childs: 0,
+        payment_status: "paid",
+        itinerary_id: linkedTrip,
+        itinerary_name: linkedTrip ? "Goa coast" : null,
+      },
+      destinations: [{ id: "goa", title: "Goa" }],
+      days: linkedTrip
+        ? [
+            {
+              day_number: 1,
+              title: linkedTrip === "trip" ? "Beach walk" : "Arrival",
+            },
+          ]
+        : [],
+      bookings: [{ kind: "hotel", status: "confirmed", count: 1 }],
+      itineraries: [
+        { id: "trip", name: "Goa coast", start_date: "2099-01-02" },
+      ],
+      hotels: ["Bay", "Dunes"].map((name, i) => ({
+        id: name.toLowerCase(),
+        name,
+        destinations: "goa",
+        stars: 4,
+        currency: "inr",
+        base_price: 3500,
+        price_valid_from: "2099-01-01",
+        price_valid_to: "2099-02-01",
+      })),
+      vehicles: [
+        {
+          id: "car",
+          name: "Innova",
+          vehicle_type: "SUV",
+          location: "Goa",
+          currency: "inr",
+          base_price: 2500,
+          price_valid_from: "2099-01-01",
+          price_valid_to: "2099-02-01",
+        },
+      ],
+    },
     "/api/user/role-options": [{ id: "sales", name: "Sales" }],
     "/api/user/roles": [
       { id: "role1", name: "Custom", shared: false, permissions: ["perm1"] },
@@ -123,7 +304,9 @@ const server = createServer(async (req, res) => {
     "/api/organization/me": { name: "Test" },
     "/api/quary/all": {
       quaries: deleted.length >= 2 ? [] : [query],
-      destinations: [],
+      destinations: [
+        { quary_id: "query", destination_id: "goa", title: "Goa" },
+      ],
     },
     "/api/quary/all?archived=true": {
       quaries: [
@@ -214,6 +397,247 @@ try {
   await page.goto(origin + "/queries?id=query", { timeout: 60000 });
   const click = (name) =>
     page.getByRole("button", { name, exact: true }).click();
+  await click("Edit details");
+  const queryEdit = page.getByRole("dialog", { name: "Edit details" });
+  await queryEdit.locator('[name="date_from"]').fill("2098-12-30");
+  assert.equal(await queryEdit.locator('[name="travel_month"]').count(), 0);
+  await queryEdit.getByRole("button", { name: "Save changes" }).click();
+  await queryEdit.waitFor({ state: "hidden" });
+  assert.equal(submitted.travel_month, "December 2098");
+  assert.deepEqual(submitted.destination_ids, ["goa"]);
+  await page.goto(origin + "/queries");
+  await click("Create query");
+  const drawer = page.getByRole("dialog", { name: "Create query" });
+  await drawer.locator('[name="client"]').selectOption("guest");
+  assert.equal(await drawer.getByText("Import itinerary").count(), 0);
+  await drawer.locator('[name="date_from"]').fill("2099-01-02");
+  await drawer.locator('[name="date_to"]').fill("2099-01-05");
+  await drawer.getByRole("button", { name: /Destinations: Select/i }).click();
+  await drawer.getByRole("option", { name: /Goa/ }).click();
+  await click("Add");
+  await drawer
+    .getByRole("button", { name: "Create query", exact: true })
+    .click();
+  await page.waitForURL(origin + "/queries/query", { timeout: 30000 });
+  assert.equal(submitted.itinerary_id, undefined);
+  assert.deepEqual(submitted.destination_ids, ["goa"]);
+  assert.equal(submitted.branch_id, undefined);
+  await page.getByText("Innova", { exact: true }).waitFor();
+  await page.getByText("Dunes", { exact: true }).waitFor();
+  const hotelPanel = await page
+    .getByRole("region", { name: "Hotel recommendations" })
+    .boundingBox();
+  const transportPanel = await page
+    .getByRole("region", { name: "Transport recommendations" })
+    .boundingBox();
+  assert.ok(hotelPanel && transportPanel && hotelPanel.y < transportPanel.y);
+  assert.ok(Math.abs(hotelPanel.height - transportPanel.height) <= 1);
+  await click("Import itinerary");
+  await page.getByRole("button", { name: /Goa coast/ }).click();
+  await page.getByText("Beach walk", { exact: true }).waitFor();
+  assert.equal(linkedTrip, "trip");
+  await click("Choose hotels & transport");
+  await click("Add Dunes");
+  await click("Save selections");
+  await page.getByText("Beach walk", { exact: true }).waitFor();
+  assert.deepEqual(selections.hotel_ids, ["dunes"]);
+  await click("Create new itinerary");
+  await page.getByLabel("Day 1 title").fill("Arrival");
+  await click("Add Bay");
+  await click("Add Innova");
+  await click("Save itinerary");
+  await page.getByText("Arrival", { exact: true }).waitFor();
+  assert.equal(linkedTrip, "new-trip");
+  assert.deepEqual(selections.hotel_ids, ["bay"]);
+  assert.equal(itineraryBody.days[0].title, "Arrival");
+  assert.equal(selections.transport, "car");
+  for (const key of [
+    "start_date",
+    "end_date",
+    "hotel_ids",
+    "transport",
+    "adults",
+    "childs",
+  ])
+    assert.equal(key in itineraryBody, false);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await click("Hotels");
+  await page.getByText("Bay", { exact: true }).waitFor();
+  await click("Transport");
+  await page.getByText("Innova", { exact: true }).waitFor();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  console.log(
+    "Drawer, saved query redirect, import, itinerary days, hotel and transport passed.",
+  );
+  await page.goto(origin + "/itineraries");
+  await click("Create itinerary");
+  const createForm = page.getByRole("dialog", { name: "Create itinerary" });
+  await createForm.locator('[name="name"]').fill("Test package");
+  assert.equal(
+    await createForm.locator('[name="currency"]').inputValue(),
+    "INR",
+  );
+  const controls = await createForm
+    .locator("input[name],textarea[name],select[name]")
+    .evaluateAll((items) =>
+      items.map((i) => i.name || i.getAttribute("aria-label")),
+    );
+  assert.equal(controls[0], "name");
+  for (const key of [
+    "start_date",
+    "end_date",
+    "hotel_ids",
+    "transport",
+    "adults",
+    "childs",
+  ])
+    assert.ok(!controls.includes(key));
+  await createForm
+    .getByRole("button", { name: /Destinations: Select/i })
+    .click();
+  await createForm.getByRole("option", { name: /Goa/ }).click();
+  await click("Add");
+  await createForm.locator('[name="base_price"]').fill("2500");
+  await createForm.locator('[name="inclusions"]').fill("Breakfast\nLunch");
+  for (const name of ["Cancellation", "Child policy", "Deposit", "Refunds"])
+    await createForm.getByRole("checkbox", { name }).check();
+  await createForm.getByRole("button", { name: "Add day" }).click();
+  await createForm.getByLabel("Day 1 title").fill("Arrival");
+  await createForm.getByLabel("Day 1 distance (km)").fill("12.50");
+  await createForm.locator('[name="notes"]').fill("Flexible");
+
+  await click("Save changes");
+  await createForm.waitFor({ state: "hidden" });
+  assert.deepEqual(itineraryBody.inclusions, ["Breakfast", "Lunch"]);
+  assert.deepEqual(itineraryBody.policy_ids, ["p1", "p2"]);
+  assert.deepEqual(itineraryBody.term_ids, ["t1", "t2"]);
+  assert.equal(itineraryBody.days[0].distance_km, 12.5);
+  assert.equal(itineraryBody.currency, "INR");
+  await page.goto(origin + "/itineraries?id=sample");
+  await click("Edit details");
+  const editForm = page.getByRole("dialog", { name: "Edit details" });
+  await editForm.locator('[name="currency"]').waitFor();
+  assert.ok(
+    await editForm.getByRole("checkbox", { name: "Cancellation" }).isChecked(),
+  );
+  assert.ok(
+    await editForm.getByRole("checkbox", { name: "Deposit" }).isChecked(),
+  );
+  assert.equal(
+    await editForm.getByLabel("Day 1 title").inputValue(),
+    "Arrival",
+  );
+  assert.equal(await editForm.locator('[name="currency"]').inputValue(), "USD");
+  assert.equal(
+    await editForm.locator('[name="inclusions"]').inputValue(),
+    "Breakfast",
+  );
+  assert.deepEqual(
+    await editForm
+      .locator("input[name],textarea[name],select[name]")
+      .evaluateAll((items) =>
+        items.map((i) => i.name || i.getAttribute("aria-label")),
+      ),
+    controls,
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  assert.ok(await editForm.evaluate((el) => el.scrollWidth <= el.clientWidth));
+  await page.setViewportSize({ width: 1280, height: 720 });
+  console.log("Itinerary create and edit layout, currency and content passed.");
+  await page.goto(origin + "/accommodations");
+  await click("Create hotel");
+  const hotelForm = page.getByRole("dialog", { name: "Create hotel" });
+  await hotelForm
+    .locator("label")
+    .filter({ has: page.getByRole("radio", { name: "4 stars" }) })
+    .click();
+  assert.equal(
+    await hotelForm.locator('[name="currency"]').inputValue(),
+    "INR",
+  );
+  assert.equal(
+    await hotelForm.locator('[name="stars"]:checked').inputValue(),
+    "4",
+  );
+  await hotelForm.getByRole("radio", { name: "4 stars" }).press("ArrowRight");
+  assert.equal(
+    await hotelForm.locator('[name="stars"]:checked').inputValue(),
+    "5",
+  );
+  await page.goto(origin + "/accommodations?id=sample");
+  await click("Edit details");
+  const hotelEdit = page.getByRole("dialog", { name: "Edit details" });
+  await hotelEdit
+    .getByRole("radio", { name: "3 stars" })
+    .waitFor({ state: "attached" });
+  assert.equal(
+    await hotelEdit.locator('[name="stars"]:checked').inputValue(),
+    "3",
+  );
+  assert.equal(
+    await hotelEdit.locator('[name="currency"]').inputValue(),
+    "USD",
+  );
+  console.log("Hotel star selection, keyboard controls and currency passed.");
+  await page.goto(origin + "/transports");
+  await click("Create vehicle");
+  const vehicle = page.getByRole("dialog", { name: "Create vehicle" });
+  await vehicle.locator('[name="vehicle_name"]').waitFor();
+  assert.equal(await vehicle.locator('[name="currency"]').inputValue(), "INR");
+  assert.equal(
+    await vehicle
+      .locator(
+        '[name="stars"],[name="destination_from"],[name="destination_to"]',
+      )
+      .count(),
+    0,
+  );
+  await vehicle.getByRole("button", { name: /Destinations: Select/i }).click();
+  await vehicle.getByRole("option", { name: /Goa/ }).click();
+  await click("Add");
+  await vehicle.getByRole("button", { name: /Vendor.*: Select/i }).click();
+  await vehicle.getByRole("option", { name: /Local Cars/ }).click();
+  await page.goto(origin + "/transports?id=van");
+  await click("Edit details");
+  const vehicleEdit = page.getByRole("dialog", { name: "Edit details" });
+  await vehicleEdit.getByText("Goa", { exact: true }).first().waitFor();
+  assert.equal(
+    await vehicleEdit.locator('[name="currency"]').inputValue(),
+    "USD",
+  );
+  console.log("Vehicle destinations, vendor and currency passed.");
+  for (const [path, id, createLabel] of [
+    ["clients", "guest", "Create client"],
+    ["destinations", "goa", "Create destination"],
+    ["vendors", "agency", "Create hotel vendor"],
+    ["operators", "vendor", "Create transport operator"],
+    ["policies", "policy", "Create policy"],
+    ["terms", "term", "Create term"],
+    ["branches", "branch", "Create branch"],
+  ]) {
+    await page.goto(origin + "/" + path);
+    await click(createLabel);
+    const createDialog = page.getByRole("dialog", { name: createLabel });
+    await createDialog.locator("form").waitFor();
+    const controls = (dialog) =>
+      dialog
+        .locator("input[name],select[name],textarea[name]")
+        .evaluateAll((nodes) =>
+          nodes.map((node) => [node.name, node.type, node.required]),
+        );
+    const expected = await controls(createDialog);
+    await page.goto(origin + "/" + path + "?id=" + id);
+    await click("Edit details");
+    const editDialog = page.getByRole("dialog", { name: "Edit details" });
+    await editDialog.locator("form").waitFor();
+    assert.deepEqual(await controls(editDialog), expected, path);
+    assert.equal(await editDialog.locator('[name="branch_id"]').count(), 0);
+    assert.ok(
+      await editDialog.evaluate((el) => el.scrollWidth <= el.clientWidth),
+      path,
+    );
+  }
+  console.log("Shared create and edit fields passed.");
   await page.goto(origin + "/users");
   await click("Create user");
   await page.locator('input[name="name"]').fill("Sample");
@@ -259,8 +683,7 @@ try {
   assert.equal(await page.getByLabel("Total pax").inputValue(), "3");
   assert.equal(await page.getByLabel("Client name").isDisabled(), true);
   await page
-    .getByLabel("Destination", { exact: false })
-    .first()
+    .getByRole("combobox", { name: /^Destination/ })
     .selectOption("pune");
   assert.equal(await page.getByLabel("Hotel name").inputValue(), "b");
   await page.getByLabel("Room type").fill("Deluxe");

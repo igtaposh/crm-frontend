@@ -17,31 +17,19 @@ import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
 import StatusBadge from "@/components/StatusBadge";
+const detailFields: Field[] = [
+  { name: "title", required: true },
+  { name: "state", required: true },
+  { name: "country" },
+  { name: "description", required: true, type: "textarea" },
+  { name: "cover_image_link", required: true, type: "url" },
+  { name: "images_link", type: "lines" },
+  { name: "notes", type: "textarea" },
+];
+
 const forms: Record<string, Field[]> = {
-  "Create destination": [
-    { name: "branch_id", required: true, type: "uuid" },
-    { name: "title", required: true },
-    { name: "state", required: true },
-    { name: "country" },
-    { name: "latitude", required: true, type: "number" },
-    { name: "longitude", required: true, type: "number" },
-    { name: "description", required: true, type: "textarea" },
-    { name: "cover_image_link", required: true, type: "url" },
-    { name: "images_link", type: "lines" },
-    { name: "notes", type: "textarea" },
-  ],
-  "Edit details": [
-    { name: "branch_id", type: "uuid" },
-    { name: "title" },
-    { name: "state" },
-    { name: "country" },
-    { name: "latitude", type: "number" },
-    { name: "longitude", type: "number" },
-    { name: "description", type: "textarea" },
-    { name: "cover_image_link", required: true, type: "url" },
-    { name: "images_link", type: "lines" },
-    { name: "notes", type: "textarea" },
-  ],
+  "Create destination": detailFields,
+  "Edit details": detailFields,
   "Change status": [
     { name: "status", required: true, choices: ["active", "inactive"] },
   ],
@@ -63,9 +51,7 @@ export default function Destinations() {
   const [grid, setGrid] = useState(true);
 
   const [action, setAction] = useState(""),
-    [options, setOptions] = useState<Record<string, Row[]>>({}),
-    [initial, setInitial] = useState<Row>({}),
-    [preparing, setPreparing] = useState(false);
+    [initial, setInitial] = useState<Row>({});
   useEffect(() => {
     if (!read) return;
     if (refresh) setPage(1);
@@ -93,23 +79,9 @@ export default function Destinations() {
     get_destinations();
     return () => controller.abort();
   }, [read, refresh]);
-  async function edit(mode: string, row: Row = {}) {
-    setPreparing(true);
-    const choices: Record<string, Row[]> = {};
-    const fields = forms[mode].map((f) => f.name);
-    try {
-      const values = { ...row };
-      if (fields.includes("branch_id") && can(auth, "branches", "read"))
-        choices.branch_id = (await api.get("/branch/all")).data.data;
-      setOptions(choices);
-      setInitial(values);
-      setAction(mode);
-    } catch (err) {
-      setError(message(err));
-      closeDetails();
-    } finally {
-      setPreparing(false);
-    }
+  function edit(mode: string, row: Row = {}) {
+    setInitial(row);
+    setAction(mode);
   }
   async function save_destinations(body: Row) {
     if (action === "Create destination")
@@ -151,7 +123,6 @@ export default function Destinations() {
             <button
               type="button"
               className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 bg-primary-hover px-4 py-2.5 text-white hover:brightness-110 dark:bg-primary dark:text-sidebar"
-              disabled={preparing}
               onClick={() => edit("Create destination")}
             >
               <Plus size={16} />
@@ -173,7 +144,6 @@ export default function Destinations() {
           </button>
         </div>
       )}
-      {preparing && <Skeleton />}
       {!read && (
         <div className="min-w-0 rounded-2xl border border-line bg-panel shadow-xs p-10 text-center text-muted">
           Your access does not include listing records.
@@ -301,7 +271,6 @@ export default function Destinations() {
                 <button
                   type="button"
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
-                  disabled={preparing}
                   onClick={() => edit("Edit details", selected)}
                 >
                   Edit details
@@ -311,7 +280,6 @@ export default function Destinations() {
                 <button
                   type="button"
                   className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
-                  disabled={preparing}
                   onClick={() => edit("Change status", selected)}
                 >
                   Change status
@@ -321,7 +289,9 @@ export default function Destinations() {
                 <DeleteRecord
                   label="destination"
                   name={title(selected)}
-                  remove={() => api.delete(`/destination/delete/${selected.id}`)}
+                  remove={() =>
+                    api.delete(`/destination/delete/${selected.id}`)
+                  }
                   onDeleted={() => {
                     closeDetails();
                     reload((n) => n + 1);
@@ -335,7 +305,11 @@ export default function Destinations() {
       )}
       {action && (
         <Popup
-          drawer={forms[action].length > 5}
+          drawer={
+            action.startsWith("Create ") ||
+            action === "Edit details" ||
+            forms[action].length > 5
+          }
           title={action}
           close={() => setAction("")}
         >
@@ -343,7 +317,6 @@ export default function Destinations() {
             imagePurpose="destinations"
             fields={forms[action]}
             initial={initial}
-            options={options}
             save={save_destinations}
             cancel={() => setAction("")}
           ></RecordForm>
