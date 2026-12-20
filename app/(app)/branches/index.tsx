@@ -112,7 +112,7 @@ export default function Branches() {
           {create && (
             <button
               type="button"
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 bg-primary-hover px-4 py-2.5 text-white hover:brightness-110 dark:bg-primary dark:text-sidebar"
+              className="btn btn-primary"
               onClick={() => edit("Create branch")}
             >
               <Plus size={16} />
@@ -123,11 +123,11 @@ export default function Branches() {
       </div>
       <ErrorMessage text={error} />
       {read && record_id && !selected && !loading && !error && (
-        <div className="min-w-0 rounded-2xl border border-line bg-panel p-5 shadow-xs">
+        <div className="min-w-0 panel p-5 shadow-xs">
           Record unavailable.{" "}
           <button
             type="button"
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 px-2 py-2.5 text-primary hover:bg-canvas"
+            className="btn border-line shadow-none hover:bg-hover"
             onClick={closeDetails}
           >
             Return to list
@@ -135,7 +135,7 @@ export default function Branches() {
         </div>
       )}
       {!read && (
-        <div className="min-w-0 rounded-2xl border border-line bg-panel shadow-xs p-10 text-center text-muted">
+        <div className="min-w-0 panel p-10 text-center text-muted">
           Your access does not include listing records.
           {update && (
             <form
@@ -147,14 +147,14 @@ export default function Branches() {
               }}
             >
               <input
-                className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+                className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
                 required
                 name="id"
                 placeholder="Record UUID"
                 pattern="[a-fA-F0-9]{8}(-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}"
               />
               <select
-                className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+                className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
                 name="operation"
                 aria-label="Operation"
               >
@@ -171,7 +171,7 @@ export default function Branches() {
               </select>
               <button
                 type="submit"
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
+                className="btn bg-panel hover:bg-hover"
               >
                 Continue
               </button>
@@ -195,13 +195,13 @@ export default function Branches() {
           ) : error ? (
             <button
               type="button"
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
+              className="btn bg-panel hover:bg-hover"
               onClick={() => reload((n) => n + 1)}
             >
               Try again
             </button>
           ) : !visible.length ? (
-            <div className="min-w-0 rounded-2xl border border-line bg-panel shadow-xs p-10 text-center text-muted">
+            <div className="min-w-0 panel p-10 text-center text-muted">
               No matching records.
             </div>
           ) : (
@@ -229,7 +229,7 @@ export default function Branches() {
               {update && (
                 <button
                   type="button"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
+                  className="btn bg-panel hover:bg-hover"
                   onClick={() => edit("Edit details", selected)}
                 >
                   Edit details
@@ -238,7 +238,7 @@ export default function Branches() {
               {update && (
                 <button
                   type="button"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
+                  className="btn bg-panel hover:bg-hover"
                   onClick={() => edit("Change status", selected)}
                 >
                   Change status

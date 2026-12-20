@@ -7,7 +7,7 @@ export default function ChartTooltip({
 }: Pick<TooltipContentProps<number, string>, "active" | "label" | "payload">) {
   if (!active || !payload.length) return null;
   return (
-    <div className="grid gap-1 rounded-xl border border-line bg-panel px-4 py-3 text-sm text-ink shadow-lg">
+    <div className="grid gap-1 border border-line bg-panel px-4 py-3 text-sm text-ink shadow-lg">
       {label != null && <strong className="font-semibold">{label}</strong>}
       {payload.map((item) => (
         <div

@@ -3,7 +3,18 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 @theme inline {
-  --font-sans: "Inter Variable", sans-serif;
+  --font-sans:
+    ui-sans-serif, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --color-strong: var(--strong);
+  --color-accent-ink: var(--accent_text);
+  --color-hover: var(--hover);
+  --shadow-xs: 2px 2px 0 var(--pixel);
+  --shadow-sm: 2px 2px 0 var(--pixel);
+  --shadow-md: 4px 4px 0 var(--pixel);
+  --shadow-lg: 6px 6px 0 var(--pixel);
+  --shadow-xl: 6px 6px 0 var(--pixel);
   --color-primary: var(--primary);
   --color-primary-hover: var(--primary_hover);
   --color-secondary: var(--secondary);
@@ -60,4 +71,102 @@
 /* Keep the save controls visible when a drawer contains a long form. */
 .record-drawer > form > .record-actions {
   @apply sticky -bottom-5 z-10 -mx-5 -mb-5 border-t border-line bg-panel px-5 py-4 sm:-bottom-6 sm:-mx-6 sm:-mb-6 sm:px-6;
+}
+
+@layer base {
+  .lucide {
+    stroke-linecap: square;
+    stroke-linejoin: miter;
+  }
+
+  h1,
+  h2,
+  th {
+    text-transform: uppercase;
+  }
+
+  input {
+    accent-color: var(--primary);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--primary);
+    outline-offset: 2px;
+  }
+}
+
+@layer components {
+  .auth-shell {
+    background-color: var(--canvas);
+    background-image: radial-gradient(var(--border) 1px, transparent 1px);
+    background-size: 16px 16px;
+  }
+
+  .brand-mark {
+    @apply grid size-[34px] shrink-0 place-items-center border-2 border-strong bg-primary text-accent-ink shadow-sm;
+  }
+
+  .brand-title {
+    @apply text-lg leading-tight font-extrabold tracking-[.02em] uppercase;
+  }
+
+  .panel {
+    @apply border-2 border-strong bg-panel shadow-md;
+  }
+
+  .btn {
+    @apply inline-flex min-h-[34px] shrink-0 items-center justify-center gap-1.5 border-2 border-strong px-3 py-1 text-[12.5px] font-bold shadow-sm transition duration-100;
+  }
+
+  .btn:enabled:active,
+  a.btn:active {
+    transform: translate(2px, 2px);
+    box-shadow: none;
+  }
+
+  .btn:disabled {
+    @apply cursor-not-allowed opacity-45 shadow-none;
+  }
+
+  .btn-primary {
+    @apply bg-primary text-accent-ink;
+  }
+
+  .btn-primary:enabled:hover,
+  a.btn-primary:hover {
+    filter: brightness(0.96);
+  }
+
+  .btn-icon {
+    @apply size-[34px] bg-soft p-0 text-ink;
+  }
+
+  .btn-icon:hover {
+    @apply bg-hover;
+  }
+}
+
+:is(input, select, textarea).border {
+  @apply border-2 bg-canvas text-[13px];
+}
+
+:is(input, select, textarea).border:focus {
+  @apply border-primary shadow-sm outline-none;
+}
+
+.tabular-nums {
+  @apply font-mono;
+}
+
+table th {
+  @apply border-b-2 border-strong text-[11px] font-extrabold tracking-wider;
+}
+
+tbody tr:hover {
+  background-color: var(--hover);
+}
+
+::selection {
+  background: var(--selection);
+  color: var(--text);
 }

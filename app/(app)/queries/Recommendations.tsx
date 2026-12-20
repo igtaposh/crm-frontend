@@ -50,9 +50,9 @@ export default function Recommendations({
       aria-label={title}
     >
       <header className="flex items-center gap-2 border-b border-line px-5 py-4">
-        <Icon size={18} className="text-primary" />
+        <Icon size={18} className="text-primary-hover" />
         <h2 className="text-sm font-semibold">{title}</h2>
-        <span className="ml-auto rounded-full bg-soft px-2 py-0.5 text-xs text-muted">
+        <span className="ml-auto bg-soft px-2 py-0.5 text-xs text-muted">
           {ranked.length}
         </span>
       </header>
@@ -74,10 +74,10 @@ export default function Recommendations({
                 src={item.cover_image_link}
                 alt=""
                 loading="lazy"
-                className="size-16 shrink-0 rounded-xl object-cover xl:h-20 xl:w-24"
+                className="size-16 shrink-0 object-cover xl:h-20 xl:w-24"
               />
             ) : (
-              <div className="grid size-16 shrink-0 place-items-center rounded-xl bg-soft text-primary">
+              <div className="grid size-16 shrink-0 place-items-center bg-soft text-primary-hover">
                 <Icon size={26} />
               </div>
             )}
@@ -123,7 +123,7 @@ export default function Recommendations({
               </Button>
             ) : (
               chosen && (
-                <span className="text-xs font-semibold text-primary">
+                <span className="text-xs font-semibold text-primary-hover">
                   On query
                 </span>
               )

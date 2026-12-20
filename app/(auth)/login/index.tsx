@@ -54,7 +54,7 @@ export default function Login() {
         required
       />
       <Link
-        className="transition-colors duration-200 text-primary justify-self-end font-semibold"
+        className="transition-colors duration-200 text-primary-hover justify-self-end font-semibold"
         href="/reset"
       >
         Forgot password?

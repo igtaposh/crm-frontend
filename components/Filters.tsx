@@ -34,7 +34,7 @@ export default function Filters({
       <div className="relative flex-1 min-w-44">
         <Search className="absolute top-3 left-3 text-muted" size={17} />
         <input
-          className="min-w-0 max-w-full rounded-lg border border-line bg-panel pr-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60 w-full pl-10"
+          className="min-w-0 max-w-full border border-line bg-panel pr-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60 w-full pl-10"
           placeholder="Search records…"
           value={filters.search || ""}
           onChange={(e) => change({ ...filters, search: e.target.value })}
@@ -49,7 +49,7 @@ export default function Filters({
             >
               {label(key)}
               <input
-                className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+                className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
                 type="date"
                 value={filters[key] || ""}
                 onChange={(e) => change({ ...filters, [key]: e.target.value })}
@@ -67,7 +67,7 @@ export default function Filters({
         ].filter((v) => v && v !== "—");
         return (
           <select
-            className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+            className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
             key={key}
             aria-label={label(key)}
             value={filters[key] || ""}
@@ -83,7 +83,7 @@ export default function Filters({
       {Object.values(filters).some(Boolean) && (
         <button
           type="button"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 px-2 py-2.5 text-primary hover:bg-canvas"
+          className="btn border-line shadow-none hover:bg-hover"
           onClick={() => change({})}
         >
           Clear

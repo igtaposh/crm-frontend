@@ -183,7 +183,7 @@ export default function QueryPlanner() {
           <Link
             href="/queries"
             aria-label="Back to queries"
-            className="rounded-lg border border-line p-2 hover:bg-soft"
+            className="border border-line p-2 hover:bg-soft"
           >
             <ArrowLeft size={16} />
           </Link>
@@ -214,7 +214,7 @@ export default function QueryPlanner() {
           )}
           {can(auth, "quaries", "read") && (
             <Link
-              className="hidden text-sm font-semibold text-primary sm:block"
+              className="hidden text-sm font-semibold text-primary-hover sm:block"
               href={`/queries?id=${id}`}
             >
               Query details
@@ -319,8 +319,8 @@ export default function QueryPlanner() {
                 </p>
               </fieldset>
             ) : (
-              <div className="mb-5 flex items-center gap-3 rounded-xl border border-line bg-panel p-4">
-                <MapPinned className="text-primary" size={21} />
+              <div className="mb-5 flex items-center gap-3 border border-line bg-panel p-4">
+                <MapPinned className="text-primary-hover" size={21} />
                 <div>
                   <h3 className="font-semibold">
                     {query.itinerary_name || "No itinerary linked"}
@@ -338,14 +338,14 @@ export default function QueryPlanner() {
                     const day = daysByNumber.get(n);
                     return (
                       <li key={n} className="relative pb-5">
-                        <span className="absolute top-1 -left-[26px] size-3 rounded-full border-2 border-primary bg-panel" />
+                        <span className="absolute top-1 -left-[26px] size-3 border-2 border-primary bg-panel" />
                         <div className="mb-2 flex items-center gap-3 text-xs">
-                          <strong className="text-primary">Day {n}</strong>
+                          <strong className="text-primary-hover">Day {n}</strong>
                           <span className="text-muted">
                             {displayDate(query.date_from, offset)}
                           </span>
                         </div>
-                        <div className="grid gap-2 rounded-xl border border-line bg-panel p-4 text-sm">
+                        <div className="grid gap-2 border border-line bg-panel p-4 text-sm">
                           {day ? (
                             <>
                               <strong>{day.title || "Day plan"}</strong>

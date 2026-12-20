@@ -1,4 +1,3 @@
-import "@fontsource-variable/inter/index.css";
 import "./globals.css";
 import { cookies } from "next/headers";
 import Providers from "@/redux/provider";
@@ -12,7 +11,7 @@ export default async function Layout({
     dark = jar.get("dark")?.value === "true";
   return (
     <html lang="en" className={dark ? "dark" : ""}>
-      <body className="min-h-dvh bg-canvas font-sans text-sm leading-relaxed text-ink transition-colors duration-200 has-[dialog[open]]:overflow-hidden dark:scheme-dark">
+      <body className="min-h-dvh bg-canvas font-sans text-sm leading-[1.45] antialiased text-ink transition-colors duration-200 has-[dialog[open]]:overflow-hidden dark:scheme-dark">
         <Providers dark={dark} compact={jar.get("compact")?.value === "true"}>
           {children}
         </Providers>

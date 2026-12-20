@@ -26,7 +26,7 @@ export default function Details({ row }: { row: Row }) {
               rel="noreferrer"
             >
               <img
-                className="h-48 rounded-xl"
+                className="h-48"
                 src={url}
                 alt="Gallery"
                 referrerPolicy="no-referrer"

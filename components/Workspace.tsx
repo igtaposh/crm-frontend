@@ -43,7 +43,7 @@ export default function Workspace({
           {allowed(auth, path) ? (
             children
           ) : (
-            <section className="min-w-0 rounded-2xl border border-line bg-panel shadow-xs p-10 text-center text-muted">
+            <section className="min-w-0 panel p-10 text-center text-muted">
               <h2 className="text-lg font-semibold tracking-tight">
                 Access denied
               </h2>

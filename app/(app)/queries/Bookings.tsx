@@ -16,8 +16,7 @@ import ErrorMessage from "@/components/Error";
 import { label, type Row } from "@/constraints/records";
 import { toast } from "@/redux/provider";
 
-const field =
-  "w-full rounded-lg border border-line bg-panel p-2.5 text-sm text-ink";
+const field = "w-full border border-line bg-panel p-2.5 text-sm text-ink";
 const dateTime = (value: string) =>
   new Date(value).toLocaleString("en-IN", {
     dateStyle: "medium",
@@ -26,11 +25,21 @@ const dateTime = (value: string) =>
 
 export default function Bookings({
   id,
-  update,
+  canBookHotel,
+  canBookTransport,
 }: {
   id: string;
-  update: boolean;
+  canBookHotel: boolean;
+  canBookTransport: boolean;
 }) {
+  function canResend(type: string) {
+    if (["hotel_request", "hotel_confirmation"].includes(type))
+      return canBookHotel;
+    if (["transport_request", "transport_confirmation"].includes(type))
+      return canBookTransport;
+    return false;
+  }
+
   const [data, setData] = useState<Row | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -165,13 +174,13 @@ export default function Bookings({
           return (
             <article
               key={m.id}
-              className="min-w-0 rounded-xl border border-line bg-emerald-500/8 p-4 text-sm"
+              className="min-w-0 border border-line bg-emerald-500/8 p-4 text-sm"
             >
               <div className="flex flex-wrap justify-between gap-2">
                 <strong>
                   {m.recipient_name} · {m.recipient_phone || "No number"}
                 </strong>
-                <span className="rounded-full bg-panel px-2 py-1 text-xs capitalize">
+                <span className="bg-panel px-2 py-1 text-xs capitalize">
                   {m.status}
                 </span>
               </div>
@@ -229,12 +238,12 @@ export default function Bookings({
                     href={link}
                     target="_blank"
                     rel="noreferrer"
-                    className="self-center rounded-lg px-2 py-2 text-[13px] font-semibold text-primary"
+                    className="self-center px-2 py-2 text-[13px] font-semibold text-primary-hover"
                   >
                     Open WhatsApp
                   </a>
                 )}
-                {update &&
+                {canResend(m.notification_type) &&
                   (m.status === "failed" ||
                     (m.status === "generated" && m.failure_reason)) && (
                     <Button loading={busy} onClick={() => retry(m.id)}>
@@ -251,17 +260,17 @@ export default function Bookings({
   return (
     <section className="grid min-w-0 gap-3">
       <div className="flex flex-wrap items-center gap-2">
-        {update && (
-          <>
-            <Button onClick={() => open("hotel")}>
-              <BedDouble size={16} />
-              Book Hotel
-            </Button>
-            <Button onClick={() => open("transport")}>
-              <Bus size={16} />
-              Book Transport
-            </Button>
-          </>
+        {canBookHotel && (
+          <Button onClick={() => open("hotel")}>
+            <BedDouble size={16} />
+            Book Hotel
+          </Button>
+        )}
+        {canBookTransport && (
+          <Button onClick={() => open("transport")}>
+            <Bus size={16} />
+            Book Transport
+          </Button>
         )}
         <Button
           variant="ghost"
@@ -280,7 +289,7 @@ export default function Bookings({
           type="button"
           key={b.id}
           onClick={() => setDetail(b.id)}
-          className="rounded-xl border border-line p-3 text-left text-sm hover:bg-canvas"
+          className="border border-line p-3 text-left text-sm hover:bg-canvas"
         >
           <strong>{b.details.resource.name}</strong>
           {b.supplier_unavailable && (
@@ -322,7 +331,7 @@ export default function Bookings({
               {booking.sent_at && ` · Submitted ${dateTime(booking.sent_at)}`}
             </p>
             {booking.response ? (
-              <div className="rounded-xl bg-soft p-3">
+              <div className="bg-soft p-3">
                 <strong>
                   Supplier response · {dateTime(booking.responded_at)}
                 </strong>
@@ -340,7 +349,7 @@ export default function Bookings({
             ) : (
               <div>
                 Response link expires {dateTime(booking.expires_at)}
-                {update &&
+                {(booking.kind === "hotel" ? canBookHotel : canBookTransport) &&
                   enabled &&
                   Date.parse(booking.expires_at) <= Date.now() && (
                     <Button
@@ -369,7 +378,7 @@ export default function Bookings({
           }}
         >
           <form onSubmit={submit} className="grid gap-4 text-sm">
-            <div className="grid grid-cols-2 gap-3 rounded-xl bg-canvas p-3">
+            <div className="grid grid-cols-2 gap-3 bg-canvas p-3">
               <Input disabled label="Client name" value={data.client} />
               <Input disabled label="Booking status" value="Pending" />
               <Input disabled label="Adults" value={data.adults} />
@@ -420,14 +429,17 @@ export default function Bookings({
                       ? ""
                       : " · " +
                         r.vehicle_number +
-                        (r.attached ? " · Selected for query" : " · Route match")}
+                        (r.attached
+                          ? " · Selected for query"
+                          : " · Route match")}
                   </option>
                 ))}
               </select>
             </label>
             {!resources.length && (
               <p className="text-muted">
-                No matching {hotel ? "hotels" : "vehicles"}. Check the query selections and supplier records.
+                No matching {hotel ? "hotels" : "vehicles"}. Check the query
+                selections and supplier records.
               </p>
             )}
             {selected && (

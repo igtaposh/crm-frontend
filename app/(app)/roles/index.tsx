@@ -58,7 +58,7 @@ export default function Roles() {
           return (
             <section
               key={role.id}
-              className="rounded-2xl border border-line bg-panel p-5"
+              className="panel p-5"
             >
               <div className="flex flex-wrap items-center gap-3">
                 <h2 className="font-semibold">{role.name}</h2>

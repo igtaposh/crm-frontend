@@ -78,13 +78,13 @@ export default function Settings() {
         Settings
       </h1>
       <div className="grid gap-5 xl:grid-cols-2 items-start">
-        <section className="min-w-0 rounded-2xl border border-line bg-panel p-5 shadow-xs grid grid-cols-1 gap-5">
+        <section className="min-w-0 panel p-5 shadow-xs grid grid-cols-1 gap-5">
           <h2 className="text-lg font-semibold tracking-tight">My profile</h2>
           <Details row={user} />
 
           <button
             type="button"
-            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
+            className="btn bg-panel hover:bg-hover"
             onClick={() => setMode("Edit profile")}
           >
             Edit profile
@@ -100,7 +100,7 @@ export default function Settings() {
               <button
                 type="button"
                 key={a}
-                className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
+                className="btn bg-panel hover:bg-hover"
                 onClick={() => setMode(a)}
               >
                 {a}
@@ -108,7 +108,7 @@ export default function Settings() {
             ))}
           </div>
         </section>
-        <section className="min-w-0 rounded-2xl border border-line bg-panel p-5 shadow-xs grid grid-cols-1 gap-5">
+        <section className="min-w-0 panel p-5 shadow-xs grid grid-cols-1 gap-5">
           <h2 className="text-lg font-semibold tracking-tight">Appearance</h2>
           <label className="min-w-0 text-[13px] font-medium flex flex-wrap items-center gap-3">
             <input
@@ -130,7 +130,7 @@ export default function Settings() {
           </label>
         </section>
         {organization && (
-          <section className="min-w-0 rounded-2xl border border-line bg-panel p-5 shadow-xs grid grid-cols-1 gap-5">
+          <section className="min-w-0 panel p-5 shadow-xs grid grid-cols-1 gap-5">
             <h2 className="text-lg font-semibold tracking-tight">
               Organization
             </h2>
@@ -139,7 +139,7 @@ export default function Settings() {
               <>
                 <button
                   type="button"
-                  className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
+                  className="btn bg-panel hover:bg-hover"
                   onClick={() => setMode("Request changes")}
                 >
                   Request changes
@@ -147,7 +147,7 @@ export default function Settings() {
                 <ErrorMessage text={error} />
                 {requests.map((r) => (
                   <div
-                    className="min-w-0 rounded-2xl border border-line bg-panel p-5 shadow-xs grid grid-cols-1 gap-5"
+                    className="min-w-0 panel p-5 shadow-xs grid grid-cols-1 gap-5"
                     key={r.id}
                   >
                     <h3 className="text-[15px] font-semibold tracking-tight">
@@ -157,7 +157,7 @@ export default function Settings() {
                     {r.status === "pending" && (
                       <button
                         type="button"
-                        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 px-2 py-2.5 text-primary hover:bg-canvas"
+                        className="btn border-line shadow-none hover:bg-hover"
                         onClick={async () => {
                           try {
                             await api.patch(
@@ -180,7 +180,7 @@ export default function Settings() {
           </section>
         )}
         {branch && (
-          <section className="min-w-0 rounded-2xl border border-line bg-panel p-5 shadow-xs grid grid-cols-1 gap-5">
+          <section className="min-w-0 panel p-5 shadow-xs grid grid-cols-1 gap-5">
             <h2 className="text-lg font-semibold tracking-tight">My branch</h2>
             <Details row={branch} />
           </section>

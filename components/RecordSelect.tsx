@@ -70,14 +70,14 @@ export function RecordOptionSummary({
     <span className="flex min-w-0 items-center gap-3 text-left">
       {image ? (
         <img
-          className={`${compact ? "size-10" : "size-12"} shrink-0 rounded-lg object-cover`}
+          className={`${compact ? "size-10" : "size-12"} shrink-0 object-cover`}
           src={image}
           alt=""
           loading="lazy"
         />
       ) : (
         <span
-          className={`${compact ? "size-10" : "size-12"} flex shrink-0 items-center justify-center rounded-lg bg-soft text-muted`}
+          className={`${compact ? "size-10" : "size-12"} flex shrink-0 items-center justify-center bg-soft text-muted`}
           aria-hidden="true"
         >
           <OptionIcon kind={kind} />
@@ -153,7 +153,7 @@ export default function RecordSelect({
       <button
         ref={trigger}
         type="button"
-        className="flex min-h-12 w-full items-center gap-3 rounded-xl border border-line bg-panel p-2.5 text-left transition-colors hover:border-primary/50 focus:outline-2 focus:outline-offset-1 focus:outline-primary"
+        className="flex min-h-12 w-full items-center gap-3 border border-line bg-panel p-2.5 text-left transition-colors hover:border-primary/50 focus:outline-2 focus:outline-offset-1 focus:outline-primary"
         aria-label={`${label}${required ? " (required)" : ""}: ${selected ? title(selected) : value || `Select ${label.toLowerCase()}`}`}
         aria-haspopup="listbox"
         aria-expanded={open}
@@ -176,7 +176,7 @@ export default function RecordSelect({
       {open && (
         <div
           id={id}
-          className="absolute left-0 right-0 z-30 mt-2 max-h-72 overflow-y-auto rounded-xl border border-line bg-panel p-1.5 shadow-xl"
+          className="absolute left-0 right-0 z-30 mt-2 max-h-72 overflow-y-auto border border-line bg-panel p-1.5 shadow-xl"
           role="listbox"
           aria-label={label}
           onKeyDown={closeOnEscape}
@@ -191,7 +191,7 @@ export default function RecordSelect({
                   key={optionValue}
                   role="option"
                   aria-selected={isSelected}
-                  className={`w-full rounded-lg p-2 text-left transition-colors hover:bg-canvas focus:outline-2 focus:outline-inset focus:outline-primary ${isSelected ? "bg-soft" : ""}`}
+                  className={`w-full p-2 text-left transition-colors hover:bg-canvas focus:outline-2 focus:outline-inset focus:outline-primary ${isSelected ? "bg-soft" : ""}`}
                   onClick={() => {
                     onChange(optionValue);
                     setOpen(false);

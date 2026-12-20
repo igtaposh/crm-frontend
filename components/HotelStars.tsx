@@ -29,7 +29,7 @@ export default function HotelStars({ initial }: { initial: number }) {
                 onChange={() => setRating(value)}
                 onKeyDown={() => setHover(0)}
               />
-              <span className="grid size-10 place-items-center rounded-lg peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
+              <span className="grid size-10 place-items-center peer-focus-visible:ring-2 peer-focus-visible:ring-primary">
                 <Star
                   aria-hidden="true"
                   size={28}

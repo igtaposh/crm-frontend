@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { MountainSnow } from "lucide-react";
+import { House } from "lucide-react";
 import { navigation } from "@/constraints/navigation";
 import { allowed } from "@/constraints/permissions";
 import { useAppSelector } from "@/redux/hooks";
@@ -32,31 +32,28 @@ export default function Sidenav() {
         />
       )}
       <aside
-        className={`fixed inset-y-0 left-0 z-40 overflow-y-auto bg-sidebar text-sidebar-text transition-all duration-200 lg:translate-x-0 ${compact ? "w-18 " : "w-62 "}${nav.mobile ? "" : "-translate-x-full invisible lg:visible"}`}
+        className={`fixed inset-y-0 left-0 z-40 overflow-y-auto border-r-2 border-strong bg-sidebar text-sidebar-text transition-all duration-200 lg:translate-x-0 ${compact ? "w-18 " : "w-62 "}${nav.mobile ? "" : "-translate-x-full invisible lg:visible"}`}
       >
-        <div className="relative flex gap-3 items-center h-24 px-4 isolate bg-[url('/summit.jpg')] bg-cover bg-center">
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 -z-10 bg-linear-to-b from-sidebar/60 to-sidebar"
-          />
-          <div className="rounded-xl grid place-items-center size-10 shrink-0 bg-white/15 text-white">
-            <MountainSnow size={26} />
+        <div className="flex h-[72px] items-center gap-3 border-b-2 border-strong bg-panel px-4">
+          <div className="brand-mark">
+            <House size={18} fill="currentColor" />
           </div>
           {!compact && (
-            <div className="min-w-0">
-              <h2 className="text-lg font-semibold tracking-tight truncate text-white">
-                Uttara CRM
-              </h2>
+            <div>
+              <h2 className="brand-title">Uttara CRM</h2>
+              <p className="font-mono text-[11px] text-muted">
+                Travel operations
+              </p>
             </div>
           )}
         </div>
-        <nav className="px-3 pb-8">
+        <nav className="px-3 pt-5 pb-8">
           {navigation.map((group) => {
             const links = group.items.filter((i) => allowed(auth, i.path));
             return links.length ? (
               <section key={group.group} className="mb-5">
                 {!compact && (
-                  <div className="mx-3 mb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-slate-400">
+                  <div className="mx-3 mb-2 text-[10px] font-semibold uppercase tracking-[.16em] text-muted">
                     {group.group}
                   </div>
                 )}
@@ -69,7 +66,7 @@ export default function Sidenav() {
                     aria-label={title}
                     aria-current={path === url ? "page" : undefined}
                     onClick={() => dispatch(mobile(false))}
-                    className={`flex items-center gap-3 transition-colors duration-200 py-2.5 px-3 mb-0.5 text-[13px] font-medium rounded-lg ${path === url ? "bg-sidebar-active text-white" : "hover:bg-white/10"}`}
+                    className={`flex items-center gap-3 transition-colors duration-200 py-2.5 px-3 mb-0.5 text-[13px] font-bold border-2 ${path === url ? "bg-sidebar-active border-strong text-accent-ink shadow-sm" : "border-transparent hover:border-line hover:bg-hover"}`}
                   >
                     <Icon size={18} />
                     {!compact && title}

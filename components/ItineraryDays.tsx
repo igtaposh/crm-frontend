@@ -59,10 +59,10 @@ export default function ItineraryDays({
         return (
           <fieldset
             key={day.id || day.key}
-            className="grid min-w-0 gap-3 rounded-xl border border-line bg-canvas p-4 sm:grid-cols-2"
+            className="grid min-w-0 gap-3 border border-line bg-canvas p-4 sm:grid-cols-2"
           >
             <div className="col-span-full flex items-center justify-between gap-2">
-              <strong className="text-sm text-primary">
+              <strong className="text-sm text-primary-hover">
                 {label}
                 {date &&
                   Number.isFinite(date.getTime()) &&
@@ -99,7 +99,7 @@ export default function ItineraryDays({
               Description
               <textarea
                 aria-label={`${label} description`}
-                className="min-w-0 rounded-lg border border-line bg-panel p-3 text-sm font-normal"
+                className="min-w-0 border border-line bg-panel p-3 text-sm font-normal"
                 rows={3}
                 value={day.description || ""}
                 onChange={(e) => update(index, "description", e.target.value)}

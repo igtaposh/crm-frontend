@@ -99,7 +99,7 @@ const colors = [
   "var(--secondary)",
 ];
 const iconColors = [
-  "bg-primary/10 text-primary",
+  "bg-primary/10 text-primary-hover",
   "bg-info/10 text-info",
   "bg-warning/10 text-warning",
 ];
@@ -241,7 +241,7 @@ export default function Dashboard() {
             {auth.organization?.name || "your organization"}.
           </p>
         </div>
-        <span className="min-w-0 rounded-2xl border border-line bg-panel shadow-xs py-2 px-4 text-muted text-sm">
+        <span className="min-w-0 panel py-2 px-4 text-muted text-sm">
           {now.toLocaleDateString("en-GB", {
             weekday: "short",
             day: "numeric",
@@ -252,7 +252,7 @@ export default function Dashboard() {
       </div>
       <ErrorMessage text={error} />
       {!stats.length && (
-        <div className="min-w-0 rounded-2xl border border-line bg-panel shadow-xs p-10 text-center text-muted">
+        <div className="min-w-0 panel p-10 text-center text-muted">
           No reporting data available. Open an authorized page from the sidebar
           to get started.
         </div>
@@ -262,9 +262,9 @@ export default function Dashboard() {
           <Link
             href={`/${path}`}
             key={label}
-            className="transition duration-200 min-w-0 rounded-2xl border border-line bg-panel p-5 hover:-translate-y-0.5 hover:shadow-md flex gap-4 items-center"
+            className="transition duration-200 min-w-0 panel p-5 hover:-translate-y-0.5 hover:shadow-md flex gap-4 items-center"
           >
-            <div className={`rounded-xl p-3 ${iconColors[i % 3]}`}>
+            <div className={`p-3 ${iconColors[i % 3]}`}>
               <Icon size={22} />
             </div>
             <div className="min-w-0">
@@ -279,13 +279,13 @@ export default function Dashboard() {
       </div>
       {data.queries && (
         <div className="grid gap-5 xl:grid-cols-[2fr_1fr]">
-          <section className="min-w-0 rounded-2xl border border-line bg-panel p-5 shadow-xs">
+          <section className="min-w-0 panel p-5 shadow-xs">
             <div className="flex flex-wrap items-center gap-3 justify-between">
               <h2 className="text-lg font-semibold tracking-tight">
                 Query overview
               </h2>
               <select
-                className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+                className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
                 aria-label="Chart period"
                 value={months}
                 onChange={(e) => setMonths(Number(e.target.value))}
@@ -298,7 +298,7 @@ export default function Dashboard() {
               </select>
             </div>
             <div className="flex flex-wrap items-center gap-3 mb-6 text-xs">
-              <span className="text-primary">● Queries</span>
+              <span className="text-primary-hover">● Queries</span>
               <span className="text-info">● Currently confirmed</span>
             </div>
             {queries.length ? (
@@ -360,7 +360,7 @@ export default function Dashboard() {
               <p className="text-muted p-10 text-center">No queries yet.</p>
             )}
           </section>
-          <section className="min-w-0 rounded-2xl border border-line bg-panel p-5 shadow-xs">
+          <section className="min-w-0 panel p-5 shadow-xs">
             <h2 className="text-lg font-semibold tracking-tight">
               Query payment status
             </h2>
@@ -392,7 +392,7 @@ export default function Dashboard() {
                     key={d.name}
                   >
                     <span
-                      className={`size-2 rounded-full ${legendColors[i % 5]}`}
+                      className={`size-2 ${legendColors[i % 5]}`}
                     />
                     {d.name}
                     <strong className="font-semibold tracking-tight ml-auto">
@@ -410,17 +410,17 @@ export default function Dashboard() {
         </div>
       )}
       <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
-        <section className="min-w-0 rounded-2xl border border-line bg-panel p-5 shadow-xs">
+        <section className="min-w-0 panel p-5 shadow-xs">
           <h2 className="text-lg font-semibold tracking-tight">
             Recent records
           </h2>
           {recent.map(({ row, item }) => (
             <Link
               key={row.id}
-              className="transition-colors duration-200 border-line flex gap-3 items-center border-b last:border-0 py-3 hover:text-primary"
+              className="transition-colors duration-200 border-line flex gap-3 items-center border-b last:border-0 py-3 hover:text-primary-hover"
               href={`/${item.path}?id=${row.id}`}
             >
-              <item.icon size={18} className="text-primary" />
+              <item.icon size={18} className="text-primary-hover" />
               <div className="min-w-0 mr-auto">
                 <h3 className="text-[15px] font-semibold tracking-tight truncate">
                   {row.client_name || title(row)}
@@ -443,7 +443,7 @@ export default function Dashboard() {
           )}
         </section>
         {data.queries && (
-          <section className="min-w-0 rounded-2xl border border-line bg-panel p-5 shadow-xs">
+          <section className="min-w-0 panel p-5 shadow-xs">
             <h2 className="text-lg font-semibold tracking-tight">
               Top destinations
             </h2>
@@ -459,10 +459,10 @@ export default function Dashboard() {
                     src={d.image}
                     alt=""
                     referrerPolicy="no-referrer"
-                    className="size-12 rounded-lg object-cover"
+                    className="size-12 object-cover"
                   />
                 ) : (
-                  <MapPin className="text-primary" />
+                  <MapPin className="text-primary-hover" />
                 )}
                 <div className="flex-1">
                   <div className="flex flex-wrap items-center gap-3 justify-between">
@@ -475,7 +475,7 @@ export default function Dashboard() {
                     aria-label={d.title}
                     value={d.count}
                     max={top[0].count}
-                    className="mt-2 block h-1.5 w-full appearance-none overflow-hidden rounded-full bg-canvas accent-primary [&::-webkit-progress-bar]:bg-canvas [&::-webkit-progress-value]:rounded-full [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
+                    className="mt-2 block h-1.5 w-full appearance-none overflow-hidden bg-canvas accent-primary [&::-webkit-progress-bar]:bg-canvas [&::-webkit-progress-value]:bg-primary [&::-moz-progress-bar]:bg-primary"
                   />
                 </div>
               </div>

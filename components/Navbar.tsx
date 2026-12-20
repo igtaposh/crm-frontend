@@ -100,12 +100,12 @@ export default function Navbar() {
   return (
     <header
       ref={ref}
-      className="border-line sticky top-0 z-20 flex h-[72px] items-center gap-1 md:gap-4 border-b bg-panel px-3 md:px-6"
+      className="border-strong sticky top-0 z-20 flex h-[72px] items-center gap-1 md:gap-4 border-b-2 bg-panel px-3 md:px-6"
     >
       <button
         type="button"
         aria-label="Toggle sidebar"
-        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 p-2 text-muted hover:bg-canvas hover:text-primary"
+        className="btn btn-icon"
         onClick={() =>
           dispatch(
             innerWidth < 1024 ? mobile(true) : collapse(!navigation.collapsed),
@@ -119,7 +119,7 @@ export default function Navbar() {
       </strong>
       <button
         type="button"
-        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 p-2 text-muted hover:bg-canvas hover:text-primary md:hidden"
+        className="btn btn-icon md:hidden"
         aria-label="Search pages"
         onClick={() => setMenu("search")}
       >
@@ -130,7 +130,7 @@ export default function Navbar() {
       >
         <Search size={16} className="absolute left-3 top-3 text-muted" />
         <input
-          className="min-w-0 max-w-full rounded-lg border border-line pr-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60 bg-soft pl-10 w-full"
+          className="min-w-0 max-w-full border border-line pr-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60 bg-soft pl-10 w-full"
           placeholder="Search workspace…"
           maxLength={255}
           value={search}
@@ -141,11 +141,11 @@ export default function Navbar() {
           }}
         />
         {menu === "search" && (
-          <div className="absolute top-full w-full min-w-0 rounded-2xl border border-line bg-panel p-5 shadow-xl max-h-72 overflow-auto">
+          <div className="absolute top-full w-full min-w-0 panel p-5 shadow-xl max-h-72 overflow-auto">
             {results.map((i) => (
               <Link
                 key={i.path}
-                className="transition-colors duration-200 block py-2 hover:text-primary"
+                className="transition-colors duration-200 block py-2 hover:text-primary-hover"
                 onClick={() => {
                   setMenu("");
                   setSearch("");
@@ -158,7 +158,7 @@ export default function Navbar() {
             {matches.map((r) => (
               <Link
                 key={r.id}
-                className="transition-colors duration-200 block py-2 hover:text-primary"
+                className="transition-colors duration-200 block py-2 hover:text-primary-hover"
                 href={`/${r.page}?id=${r.id}`}
                 onClick={() => {
                   setMenu("");
@@ -178,7 +178,7 @@ export default function Navbar() {
       </div>
       <button
         type="button"
-        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 p-2 text-muted hover:bg-canvas hover:text-primary"
+        className="btn btn-icon"
         aria-label="Switch theme"
         onClick={() => dispatch(setDark(!theme.dark))}
       >
@@ -186,7 +186,7 @@ export default function Navbar() {
       </button>
       <button
         type="button"
-        className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 p-2 text-muted hover:bg-canvas hover:text-primary"
+        className="btn btn-icon"
         aria-label="Notifications"
         onClick={() => setMenu(menu === "bell" ? "" : "bell")}
       >
@@ -198,7 +198,7 @@ export default function Navbar() {
         className="transition duration-200 active:scale-[.98] flex items-center gap-3 md:pl-4 md:border-l"
         onClick={() => setMenu(menu === "profile" ? "" : "profile")}
       >
-        <strong className="font-semibold tracking-tight size-9 rounded-full grid place-items-center bg-primary/10 text-primary">
+        <strong className="font-semibold tracking-tight size-9 grid place-items-center bg-primary/10 text-primary-hover">
           {name.slice(0, 2).toUpperCase()}
         </strong>
         <div className="hidden md:grid text-left">
@@ -212,7 +212,7 @@ export default function Navbar() {
         <ChevronDown size={15} />
       </button>
       {menu && menu !== "search" && (
-        <div className="motion-safe:animate-appear absolute top-[65px] right-4 min-w-0 rounded-2xl border border-line bg-panel p-5 shadow-lg w-60 grid gap-3">
+        <div className="motion-safe:animate-appear absolute top-[65px] right-4 min-w-0 panel p-5 shadow-lg w-60 grid gap-3">
           {menu === "bell" ? (
             <p className="text-muted">
               There’s no notification feed connected.

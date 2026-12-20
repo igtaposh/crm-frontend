@@ -286,7 +286,7 @@ export default function RecordForm({
               <legend className="mb-2 text-[13px] font-medium">
                 {heading}
               </legend>
-              <div className="grid max-h-48 gap-2 overflow-y-auto rounded-lg border border-line bg-panel p-3">
+              <div className="grid max-h-48 gap-2 overflow-y-auto border border-line bg-panel p-3">
                 {records.length === 0 && (
                   <p className="text-xs text-muted">
                     No active {heading.toLowerCase()} available.
@@ -420,7 +420,7 @@ export default function RecordForm({
                   };
                   return (
                     <div
-                      className={`relative w-full overflow-hidden rounded-xl border border-line bg-panel ${
+                      className={`relative w-full overflow-hidden border border-line bg-panel ${
                         image.preview ? "h-44" : "border-dashed"
                       }`}
                       key={image.id}
@@ -475,7 +475,7 @@ export default function RecordForm({
                           <div className="absolute inset-x-0 bottom-0 flex flex-wrap justify-center gap-2 p-3">
                             <button
                               type="button"
-                              className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-black/55 px-3 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/75 focus:outline-2 focus:outline-offset-2 focus:outline-white disabled:opacity-60"
+                              className="inline-flex items-center gap-2 border border-white/30 bg-black/55 px-3 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/75 focus:outline-2 focus:outline-offset-2 focus:outline-white disabled:opacity-60"
                               disabled={busy}
                               onClick={() =>
                                 galleryFileInputs.current.get(image.id)?.click()
@@ -486,7 +486,7 @@ export default function RecordForm({
                             </button>
                             <button
                               type="button"
-                              className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-black/55 px-3 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/75 focus:outline-2 focus:outline-offset-2 focus:outline-white disabled:opacity-60"
+                              className="inline-flex items-center gap-2 border border-white/30 bg-black/55 px-3 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/75 focus:outline-2 focus:outline-offset-2 focus:outline-white disabled:opacity-60"
                               aria-label={`Remove gallery image ${index + 1}`}
                               disabled={busy}
                               onClick={removeImage}
@@ -500,7 +500,7 @@ export default function RecordForm({
                         <>
                           <button
                             type="button"
-                            className="flex min-h-24 w-full flex-col items-center justify-center gap-2 bg-canvas text-sm font-medium text-muted transition-colors hover:text-primary focus:outline-2 focus:outline-inset focus:outline-primary disabled:opacity-60"
+                            className="flex min-h-24 w-full flex-col items-center justify-center gap-2 bg-canvas text-sm font-medium text-muted transition-colors hover:text-primary-hover focus:outline-2 focus:outline-inset focus:outline-primary disabled:opacity-60"
                             disabled={busy}
                             onClick={() =>
                               galleryFileInputs.current.get(image.id)?.click()
@@ -512,7 +512,7 @@ export default function RecordForm({
                           {galleryImages.length > 1 && (
                             <button
                               type="button"
-                              className="absolute right-2 top-2 inline-flex size-8 items-center justify-center rounded-full border border-line bg-panel/90 text-muted transition-colors hover:text-danger focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+                              className="absolute right-2 top-2 inline-flex size-8 items-center justify-center border border-line bg-panel/90 text-muted transition-colors hover:text-danger focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
                               aria-label={`Remove gallery image slot ${index + 1}`}
                               title="Remove slot"
                               disabled={busy}
@@ -530,7 +530,7 @@ export default function RecordForm({
               {galleryImages.some((image) => image.file || image.url) && (
                 <Button
                   type="button"
-                  className="inline-flex w-full items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-medium text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+                  className="inline-flex w-full items-center gap-2 border border-line bg-panel px-3 py-2.5 text-sm font-medium text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
                   disabled={busy}
                   onClick={() =>
                     setGalleryImages((current) => [
@@ -560,7 +560,7 @@ export default function RecordForm({
               {caption}
               {type === "lines" ? " · One per line" : ""}
               <textarea
-                className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+                className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
                 name={name}
                 rows={4}
                 required={required}
@@ -598,7 +598,7 @@ export default function RecordForm({
                 }}
               />
               <div
-                className={`relative w-full overflow-hidden rounded-xl border border-line bg-panel ${
+                className={`relative w-full overflow-hidden border border-line bg-panel ${
                   preview ? "h-56" : "border-dashed p-3 sm:p-4"
                 }`}
               >
@@ -616,7 +616,7 @@ export default function RecordForm({
                     <div className="absolute inset-x-0 bottom-0 flex flex-wrap justify-center gap-2 p-3">
                       <button
                         type="button"
-                        className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-black/55 px-3 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/75 focus:outline-2 focus:outline-offset-2 focus:outline-white disabled:opacity-60"
+                        className="inline-flex items-center gap-2 border border-white/30 bg-black/55 px-3 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/75 focus:outline-2 focus:outline-offset-2 focus:outline-white disabled:opacity-60"
                         disabled={busy}
                         onClick={() => coverImageInput.current?.click()}
                       >
@@ -625,7 +625,7 @@ export default function RecordForm({
                       </button>
                       <button
                         type="button"
-                        className="inline-flex items-center gap-2 rounded-lg border border-white/30 bg-black/55 px-3 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/75 focus:outline-2 focus:outline-offset-2 focus:outline-white disabled:opacity-60"
+                        className="inline-flex items-center gap-2 border border-white/30 bg-black/55 px-3 py-2 text-sm font-medium text-white backdrop-blur-sm transition-colors hover:bg-black/75 focus:outline-2 focus:outline-offset-2 focus:outline-white disabled:opacity-60"
                         aria-label={`Remove ${fieldLabel.toLowerCase()}`}
                         disabled={busy}
                         onClick={() => {
@@ -641,7 +641,7 @@ export default function RecordForm({
                   </>
                 ) : (
                   <div className="flex flex-col items-start gap-3 sm:flex-row sm:items-center">
-                    <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-canvas text-primary">
+                    <span className="flex size-11 shrink-0 items-center justify-center bg-canvas text-primary-hover">
                       <Upload size={20} aria-hidden="true" />
                     </span>
                     <div className="min-w-0 flex-1">
@@ -654,7 +654,7 @@ export default function RecordForm({
                     </div>
                     <button
                       type="button"
-                      className="inline-flex items-center gap-2 rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-canvas focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+                      className="inline-flex items-center gap-2 border border-line bg-panel px-3 py-2.5 text-sm font-medium text-ink transition-colors hover:bg-canvas focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
                       disabled={busy}
                       onClick={() => coverImageInput.current?.click()}
                     >
@@ -709,7 +709,7 @@ export default function RecordForm({
             >
               {caption}
               <select
-                className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+                className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
                 name={name}
                 key={name === "role_id" ? initial.role_id : name}
                 defaultValue={value}

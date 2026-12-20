@@ -102,7 +102,7 @@ export default function PaymentForm({
             <label className="min-w-0 text-[13px] font-medium grid content-start gap-1.5">
               Query
               <select
-                className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+                className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
                 value={id}
                 onChange={(e) => setId(e.target.value)}
                 required
@@ -119,7 +119,7 @@ export default function PaymentForm({
             <label className="min-w-0 text-[13px] font-medium grid content-start gap-1.5">
               Query ID
               <input
-                className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+                className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
                 required
                 pattern="[a-fA-F0-9\-]{36}"
                 value={id}
@@ -128,7 +128,7 @@ export default function PaymentForm({
             </label>
           )}
           {balance && (
-            <div className="bg-soft p-4 rounded-lg">
+            <div className="bg-soft p-4">
               <p className="text-muted">
                 Package · {money(balance.final_amount, balance.currency)}
               </p>
@@ -140,7 +140,7 @@ export default function PaymentForm({
           <label className="min-w-0 text-[13px] font-medium grid content-start gap-1.5">
             Transaction
             <select
-              className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+              className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
               name="payment_status"
               required
             >
@@ -154,7 +154,7 @@ export default function PaymentForm({
           <label className="min-w-0 text-[13px] font-medium grid content-start gap-1.5">
             Amount
             <input
-              className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+              className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
               name="amount"
               type="number"
               step=".01"
@@ -165,7 +165,7 @@ export default function PaymentForm({
           <label className="min-w-0 text-[13px] font-medium grid content-start gap-1.5">
             Method
             <select
-              className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+              className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
               required
               name="payment_method"
             >
@@ -180,7 +180,7 @@ export default function PaymentForm({
           <label className="min-w-0 text-[13px] font-medium grid content-start gap-1.5">
             Notes
             <textarea
-              className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
+              className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
               name="notes"
             />
           </label>

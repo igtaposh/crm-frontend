@@ -138,7 +138,7 @@ export default function Reset() {
         {["Send code", "Verify code", "Reset password"][step]}
       </Button>
       <Link
-        className="transition-colors duration-200 text-primary text-center"
+        className="transition-colors duration-200 text-primary-hover text-center"
         href="/login"
       >
         Back to sign in

@@ -23,9 +23,9 @@ export default function StatusBadge({ status }: { status: string }) {
   };
   return (
     <span
-      className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-semibold capitalize ${variants[color]}`}
+      className={`inline-flex items-center gap-1.5 border border-current px-2 py-0.5 text-xs font-bold capitalize ${variants[color]}`}
     >
-      <span className="size-1.5 rounded-full bg-current" />
+      <span className="size-1.5 bg-current" />
       {status || "—"}
     </span>
   );

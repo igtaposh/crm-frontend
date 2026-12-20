@@ -12,7 +12,7 @@ export default function Table({
   open?: (row: Row) => void;
 }) {
   return (
-    <div className="border-line overflow-x-auto rounded-xl bg-panel border">
+    <div className="panel overflow-x-auto">
       <table className="w-full">
         <thead>
           <tr>
@@ -66,7 +66,7 @@ export default function Table({
                   <button
                     type="button"
                     aria-label="View details"
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 p-2 text-muted hover:bg-canvas hover:text-primary"
+                    className="btn btn-icon"
                   >
                     <ChevronRight size={16} />
                   </button>

@@ -21,7 +21,6 @@ export function label(key: string) {
     roles: "User roles",
     vendors: "Hotel vendors",
     operators: "Transport operators",
-    bookings: "Hotel and transport bookings",
     branch_id: "Branch",
     itinerary_id: "Itinerary",
     assigned_to: "Representative",

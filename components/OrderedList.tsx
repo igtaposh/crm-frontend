@@ -40,7 +40,7 @@ export default function OrderedList({
           </div>
         ) : (
           <input
-            className="min-w-0 max-w-full rounded-lg border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60 flex-1"
+            className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60 flex-1"
             placeholder={`${name} UUID`}
             value={id}
             onChange={(e) => setId(e.target.value.trim())}
@@ -48,7 +48,7 @@ export default function OrderedList({
         )}
         <button
           type="button"
-          className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 border border-line bg-panel px-4 py-2.5 hover:bg-canvas hover:text-primary"
+          className="btn bg-panel hover:bg-hover"
           disabled={
             !id ||
             ids.includes(id) ||
@@ -67,9 +67,9 @@ export default function OrderedList({
         return (
           <div
             key={value}
-            className="flex min-w-0 items-center gap-2 rounded-xl border border-line bg-panel p-2.5"
+            className="flex min-w-0 items-center gap-2 border border-line bg-panel p-2.5"
           >
-            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-soft text-xs font-semibold text-muted">
+            <span className="flex size-7 shrink-0 items-center justify-center bg-soft text-xs font-semibold text-muted">
               {i + 1}
             </span>
             <span className="mr-auto min-w-0 flex-1 truncate">
@@ -81,7 +81,7 @@ export default function OrderedList({
             </span>
             <button
               type="button"
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 p-2 text-muted hover:bg-canvas hover:text-primary"
+              className="btn btn-icon"
               aria-label="Move up"
               disabled={!i}
               onClick={() => move(i, -1)}
@@ -90,7 +90,7 @@ export default function OrderedList({
             </button>
             <button
               type="button"
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 p-2 text-muted hover:bg-canvas hover:text-primary"
+              className="btn btn-icon"
               aria-label="Move down"
               disabled={i === ids.length - 1}
               onClick={() => move(i, 1)}
@@ -99,7 +99,7 @@ export default function OrderedList({
             </button>
             <button
               type="button"
-              className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg text-[13px] font-semibold transition duration-200 active:scale-[.98] disabled:cursor-default disabled:opacity-55 p-2 text-muted hover:bg-canvas hover:text-primary"
+              className="btn btn-icon"
               aria-label="Remove"
               onClick={() => change(ids.filter((x) => x !== value))}
             >

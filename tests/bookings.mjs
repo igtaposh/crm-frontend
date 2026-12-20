@@ -36,7 +36,6 @@ permissions.push(
   { module: "roles", action: "create" },
   { module: "roles", action: "update" },
   { module: "users", action: "create" },
-  { module: "bookings", action: "create" },
   { module: "roles", action: "read" },
   { module: "roles", action: "delete" },
 );
