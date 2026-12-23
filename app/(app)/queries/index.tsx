@@ -1,25 +1,91 @@
 "use client";
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
-import { Plus } from "lucide-react";
+import {
+  CalendarDays,
+  Download,
+  Moon,
+  Phone,
+  Plus,
+  Sun,
+  UserRound,
+  UsersRound,
+  WalletCards,
+} from "lucide-react";
 import { api, message } from "@/api/base_url";
 import { useAppSelector } from "@/redux/hooks";
 import { toast } from "@/redux/provider";
 import { allowed, can, canPay } from "@/constraints/permissions";
-import { title, type Row } from "@/constraints/records";
+import { title, money, display, type Row } from "@/constraints/records";
 import DeleteRecord from "@/components/DeleteRecord";
 import Button from "@/components/Button";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
-import Details from "@/components/Details";
 import Table from "@/components/Table";
 import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
 import PaymentForm from "@/components/PaymentForm";
+import StatusBadge from "@/components/StatusBadge";
 import Link from "next/link";
 import Bookings from "./Bookings";
+
+function formatTripDate(value?: string) {
+  if (!value) return "—";
+  const date = new Date(`${value.slice(0, 10)}T12:00:00`);
+  return Number.isNaN(date.getTime())
+    ? value
+    : date.toLocaleDateString("en-IN", {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+      });
+}
+
+async function downloadInvoicePdf(invoice: Row) {
+  const directUrl = invoice.pdf_url || invoice.download_url || invoice.file_url;
+  if (directUrl) {
+    const link = document.createElement("a");
+    link.href = directUrl;
+    link.download = `${invoice.invoice_no || "invoice"}.pdf`;
+    link.click();
+    return;
+  }
+  const response = await api.get(`/invoice/download/${invoice.id}`, {
+    responseType: "blob",
+  });
+  const url = URL.createObjectURL(response.data);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `${invoice.invoice_no || "invoice"}.pdf`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 30000);
+}
+
+function SummaryCard({
+  label,
+  value,
+  icon: Icon,
+}: {
+  label: string;
+  value: string | number;
+  icon: typeof CalendarDays;
+}) {
+  return (
+    <div className="flex min-w-0 items-center gap-3 border-2 border-strong bg-panel px-3 py-3 shadow-sm">
+      <span className="grid size-9 shrink-0 place-items-center border-2 border-strong bg-soft text-primary-hover">
+        <Icon size={17} />
+      </span>
+      <div className="min-w-0">
+        <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
+          {label}
+        </p>
+        <p className="truncate text-sm font-semibold text-ink">{value}</p>
+      </div>
+    </div>
+  );
+}
 const tripFields: Field[] = [
   { name: "date_from", required: true, type: "date" },
   { name: "date_to", required: true, type: "date" },
@@ -33,12 +99,7 @@ const forms: Record<string, Field[]> = {
     { name: "client", required: true, type: "uuid" },
     ...tripFields,
   ],
-  "Edit details": [
-    ...tripFields,
-    { name: "pickup_location" },
-    { name: "drop_location" },
-    { name: "remark", type: "textarea" },
-  ],
+  "Edit details": [...tripFields],
   "Change status": [
     {
       name: "status",
@@ -47,10 +108,13 @@ const forms: Record<string, Field[]> = {
     },
   ],
   "Update price": [
-    { name: "sub_total", type: "number" },
-    { name: "discount", type: "number" },
-    { name: "tax_amount", type: "number" },
+    { name: "sub_total", required: true, type: "number" },
     { name: "currency" },
+  ],
+  "Add discount": [{ name: "discount", required: true, type: "number" }],
+  "Add tax": [{ name: "tax_amount", required: true, type: "number" }],
+  "Update itinerary price": [
+    { name: "base_price", required: true, type: "number" },
   ],
   "Assign representative": [
     { name: "assigned_to", required: true, type: "uuid" },
@@ -74,6 +138,8 @@ export default function Queries() {
   const filtered = filterRows(rows, filters),
     visible = filtered.slice((page - 1) * 12, page * 12);
   const [pay, setPay] = useState(false);
+  const [confirmStatus, setConfirmStatus] = useState("");
+  const [savingStatus, setSavingStatus] = useState(false);
 
   const [action, setAction] = useState(""),
     [options, setOptions] = useState<Record<string, Row[]>>({}),
@@ -165,8 +231,17 @@ export default function Queries() {
       await api.patch(`/quary/update/${initial.id}`, body);
     if (action === "Change status")
       await api.patch(`/quary/update/status/${initial.id}`, body);
-    if (action === "Update price")
-      await api.patch(`/quary/update/price/${initial.id}`, body);
+    if (["Update price", "Add discount", "Add tax"].includes(action)) {
+      await api.patch(`/quary/update/price/${initial.id}`, {
+        sub_total: initial.sub_total,
+        discount: initial.discount ?? 0,
+        tax_amount: initial.tax_amount ?? 0,
+        currency: initial.currency || "INR",
+        ...body,
+      });
+    }
+    if (action === "Update itinerary price")
+      await api.patch(`/itinerary/update/price/${initial.id}`, body);
     if (action === "Assign representative")
       await api.patch(`/quary/assign/${initial.id}`, body);
     if (action === "Assign itinerary")
@@ -176,8 +251,74 @@ export default function Queries() {
     toast("Changes saved");
     reload((n) => n + 1);
   }
+  async function save_status_change() {
+    if (!selected || !confirmStatus || savingStatus) return;
+    setSavingStatus(true);
+    try {
+      await api.patch(`/quary/update/status/${selected.id}`, {
+        status: confirmStatus,
+      });
+      toast("Query status updated");
+      setConfirmStatus("");
+      closeDetails();
+      reload((n) => n + 1);
+    } catch (err) {
+      setDetailError(message(err));
+    } finally {
+      setSavingStatus(false);
+    }
+  }
   const record_id = useSearchParams().get("id");
   const selected = read ? rows.find((row) => row.id === record_id) : undefined;
+  const selectedItinerary =
+    related.itinerary ||
+    related.query?.itinerary ||
+    selected?.itinerary ||
+    (selected?.itinerary_id
+      ? {
+          id: selected.itinerary_id,
+          name:
+            selected.itinerary_name ||
+            selected.itinerary_slug ||
+            "Assigned itinerary",
+          cover_image_link: selected.itinerary_cover_image_link,
+          base_price: selected.itinerary_base_price,
+          currency: selected.itinerary_currency || selected.currency,
+        }
+      : undefined);
+  const createdUser = related.query?.creator || related.query?.created_by || {};
+  const representative = selected?.assigned_user_name
+    ? {
+        name: selected.assigned_user_name,
+        image:
+          selected.assigned_user_image ||
+          selected.assigned_user_avatar ||
+          selected.assigned_user_profile_image,
+        designation: selected.assigned_user_designation,
+        phone: selected.assigned_user_phone,
+      }
+    : {
+        name:
+          selected?.creator_user_name ||
+          selected?.creator_name ||
+          selected?.created_user_name ||
+          selected?.user_name ||
+          createdUser.name,
+        image:
+          selected?.creator_image ||
+          selected?.creator_image_link ||
+          selected?.creator_avatar ||
+          createdUser.image_link ||
+          createdUser.avatar,
+        designation:
+          selected?.creator_user_designation ||
+          selected?.creator_designation ||
+          createdUser.designation,
+        phone:
+          selected?.creator_user_phone ||
+          selected?.creator_phone ||
+          createdUser.phone,
+      };
   function open(row: Row) {
     window.history.pushState(null, "", `?id=${row.id}`);
   }
@@ -190,12 +331,53 @@ export default function Queries() {
     let active = true;
     setRelated({});
     setDetailError("");
-    const id = selected.id;
+    const query = selected;
+    const id = query.id;
     async function load_details() {
       try {
         const result: Row = {};
-        if (!selected?.deleted_at)
+        if (!query.deleted_at)
           result.query = (await api.get(`/quary/me/${id}`)).data.data;
+        const itineraryId =
+          result.query?.itinerary_id ||
+          query.itinerary_id ||
+          result.query?.itinerary?.id;
+        if (itineraryId && can(auth, "itineraries", "read")) {
+          try {
+            const itineraryDetails = (
+              await api.get(`/itinerary/me/${itineraryId}`)
+            ).data.data;
+            result.itinerary = {
+              ...itineraryDetails.itinerary,
+              destinations: itineraryDetails.destinations || [],
+              policies: itineraryDetails.policies || [],
+              terms: itineraryDetails.terms || [],
+              days: itineraryDetails.days || [],
+            };
+          } catch {
+            // Keep showing the itinerary summary returned with the query.
+          }
+        }
+        if (!query.itinerary_id && can(auth, "itineraries", "read")) {
+          try {
+            const itineraries = (await api.get("/itinerary/all")).data.data;
+            const destinationIds = (query.destinations || []).map(
+              (d: Row) => d.destination_id || d.id,
+            );
+            result.recommendedItineraries = itineraries
+              .map((item: Row) => ({
+                ...item,
+                matches: (item.destinations || []).filter((d: Row) =>
+                  destinationIds.includes(d.destination_id || d.id),
+                ).length,
+              }))
+              .filter((item: Row) => item.matches > 0)
+              .sort((a: Row, b: Row) => b.matches - a.matches)
+              .slice(0, 5);
+          } catch {
+            result.recommendedItineraries = [];
+          }
+        }
         if (can(auth, "payments", "read")) {
           result.balance = (await api.get(`/payment/all/${id}`)).data.data;
           result.payments = (await api.get("/payment/all")).data.data.filter(
@@ -354,95 +536,374 @@ export default function Queries() {
         </>
       )}
       {selected && (
-        <Popup drawer title={title(selected)} close={() => closeDetails()}>
-          <div className="grid min-w-0 grid-cols-1 gap-5">
-            {selected.deleted_at ? (
+        <Popup drawer title={selected.quary_no} close={() => closeDetails()}>
+          <div className="grid min-w-0 gap-5">
+            {selected.deleted_at && (
               <p className="text-sm text-danger">
-                This query is no longer available. Its booking and billing
-                history is read-only.
+                This query is no longer available. Its history is read-only.
               </p>
-            ) : (
-              <div className="flex flex-wrap items-center gap-3">
-                <Link
-                  className="btn btn-primary"
-                  href={`/queries/${selected.id}`}
-                >
-                  Open planner
-                </Link>
-                {update && (
-                  <button
-                    type="button"
-                    className="btn bg-panel hover:bg-hover"
-                    disabled={preparing}
-                    onClick={() => edit("Edit details", selected)}
-                  >
-                    Edit details
-                  </button>
-                )}
-                {update && (
-                  <button
-                    type="button"
-                    className="btn bg-panel hover:bg-hover"
-                    disabled={preparing}
-                    onClick={() => edit("Change status", selected)}
-                  >
-                    Change status
-                  </button>
-                )}
-                {update &&
-                  selected.status === "pending" &&
-                  !selected.payment_method && (
-                    <button
-                      type="button"
-                      className="btn bg-panel hover:bg-hover"
-                      disabled={preparing}
-                      onClick={() => edit("Update price", selected)}
-                    >
-                      Update price
-                    </button>
-                  )}
-                {update && (
-                  <button
-                    type="button"
-                    className="btn bg-panel hover:bg-hover"
-                    disabled={preparing}
-                    onClick={() => edit("Assign representative", selected)}
-                  >
-                    Assign representative
-                  </button>
-                )}
-                {update && (
-                  <button
-                    type="button"
-                    className="btn bg-panel hover:bg-hover"
-                    disabled={preparing}
-                    onClick={() => edit("Assign itinerary", selected)}
-                  >
-                    Assign itinerary
-                  </button>
-                )}
-                {canPay(auth) && (
-                  <button
-                    type="button"
-                    className="btn btn-primary"
-                    onClick={() => setPay(true)}
-                  >
-                    Record payment
-                  </button>
-                )}
-                {can(auth, "quaries", "delete") && (
-                  <DeleteRecord
-                    label="query"
-                    name={title(selected)}
-                    remove={() => api.delete(`/quary/delete/${selected.id}`)}
-                    onDeleted={() => {
-                      closeDetails();
-                      reload((n) => n + 1);
-                    }}
-                  />
-                )}
-              </div>
             )}
+            <section className="grid w-full gap-3 border-2 border-strong bg-panel p-3 shadow-sm">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <p className="mb-1 text-xs text-muted">Current status</p>
+                  <StatusBadge status={selected.status} />
+                </div>
+              </div>
+              {update && !selected.deleted_at && (
+                <div className="flex flex-wrap gap-2 border-t border-line pt-3">
+                  {["pending", "confirmed", "ongoing", "completed", "cancelled"]
+                    .filter((status) => status !== selected.status)
+                    .map((status) => (
+                      <button
+                        key={status}
+                        type="button"
+                        className="btn border-line bg-soft shadow-none hover:bg-hover"
+                        onClick={() => setConfirmStatus(status)}
+                      >
+                        {status}
+                      </button>
+                    ))}
+                </div>
+              )}
+            </section>
+            <section className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3">
+              <SummaryCard
+                icon={UserRound}
+                label="Client type"
+                value={
+                  selected.client_type ||
+                  related.query?.client?.client_type ||
+                  "—"
+                }
+              />
+              <SummaryCard
+                icon={UserRound}
+                label="Client name"
+                value={
+                  selected.client_name || related.query?.client?.name || "—"
+                }
+              />
+              <SummaryCard
+                icon={Phone}
+                label="Number"
+                value={
+                  selected.client_phone ||
+                  selected.phone ||
+                  related.query?.client?.phone ||
+                  "—"
+                }
+              />
+            </section>
+            <section className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+              <SummaryCard
+                icon={CalendarDays}
+                label="Departure"
+                value={formatTripDate(selected.date_from)}
+              />
+              <SummaryCard
+                icon={CalendarDays}
+                label="Return"
+                value={formatTripDate(selected.date_to)}
+              />
+            </section>
+            <section className="grid w-full grid-cols-1 gap-2 sm:grid-cols-3">
+              <SummaryCard
+                icon={UsersRound}
+                label="Adults"
+                value={selected.adults ?? "—"}
+              />
+              <SummaryCard
+                icon={UsersRound}
+                label="Children"
+                value={selected.childs ?? "—"}
+              />
+              <SummaryCard
+                icon={UsersRound}
+                label="Total pax"
+                value={
+                  selected.total_passengers ??
+                  Number(selected.adults || 0) + Number(selected.childs || 0)
+                }
+              />
+            </section>
+            <section className="grid w-full grid-cols-1 gap-2 sm:grid-cols-2">
+              <SummaryCard
+                icon={Sun}
+                label="Total days"
+                value={selected.total_days ?? "—"}
+              />
+              <SummaryCard
+                icon={Moon}
+                label="Total nights"
+                value={
+                  selected.total_nights ??
+                  (selected.total_days ? selected.total_days - 1 : "—")
+                }
+              />
+            </section>
+            <section className="flex w-full flex-wrap items-center justify-between gap-3 border-2 border-strong bg-panel p-3 shadow-sm">
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="grid size-10 shrink-0 place-items-center border-2 border-strong bg-soft text-primary-hover">
+                  <WalletCards size={19} />
+                </span>
+                <div>
+                  <p className="text-[11px] font-medium uppercase tracking-wide text-muted">
+                    Query price
+                  </p>
+                  <p className="text-lg font-bold text-ink">
+                    {money(
+                      selected.final_amount ?? selected.sub_total,
+                      selected.currency,
+                    )}
+                  </p>
+                </div>
+              </div>
+              {update && !selected.deleted_at && (
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    className="btn border-line shadow-none hover:bg-hover"
+                    disabled={preparing}
+                    onClick={() => edit("Add discount", selected)}
+                  >
+                    <Plus size={15} />
+                    Add discount
+                  </button>
+                  <button
+                    type="button"
+                    className="btn border-line shadow-none hover:bg-hover"
+                    disabled={preparing}
+                    onClick={() => edit("Add tax", selected)}
+                  >
+                    <Plus size={15} />
+                    Add tax
+                  </button>
+                  <button
+                    type="button"
+                    className="btn border-line shadow-none hover:bg-hover"
+                    disabled={preparing}
+                    onClick={() => edit("Update price", selected)}
+                  >
+                    Update price
+                  </button>
+                </div>
+              )}
+            </section>
+            <ErrorMessage text={detailError} />
+            <section className="grid min-w-0 gap-3">
+              <h3 className="font-semibold">Itinerary details</h3>
+              {selectedItinerary ? (
+                <div className="grid gap-3">
+                  <div className="grid min-h-40 grid-cols-[minmax(0,1fr)_minmax(0,1.4fr)] gap-3 border-2 border-strong bg-panel p-2 shadow-sm">
+                    <img
+                      className="h-36 w-full self-center object-cover bg-soft"
+                      src={selectedItinerary.cover_image_link || "/summit.jpg"}
+                      alt="Itinerary cover"
+                    />
+                    <div className="self-center">
+                      <p className="text-xs text-muted">Itinerary name</p>
+                      <strong>
+                        {selectedItinerary.name || selectedItinerary.slug}
+                      </strong>
+                      <p className="mt-2 text-sm text-muted">
+                        Base price ·{" "}
+                        {money(
+                          selectedItinerary.base_price,
+                          selectedItinerary.currency,
+                        )}
+                      </p>
+                      {can(auth, "itineraries", "update") &&
+                        selectedItinerary.user_id === auth.user.id &&
+                        !selected.deleted_at && (
+                          <button
+                            type="button"
+                            className="btn border-line shadow-none hover:bg-hover mt-2"
+                            disabled={preparing}
+                            onClick={() =>
+                              edit("Update itinerary price", selectedItinerary)
+                            }
+                          >
+                            Update price
+                          </button>
+                        )}
+                    </div>
+                  </div>
+                  {!!selectedItinerary.images_link?.length && (
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {selectedItinerary.images_link.map((url: string) => (
+                        <a
+                          key={url}
+                          href={url}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="block shrink-0 border-2 border-strong shadow-sm"
+                        >
+                          <img
+                            className="h-20 w-28 object-cover"
+                            src={url}
+                            alt="Itinerary gallery"
+                          />
+                        </a>
+                      ))}
+                    </div>
+                  )}
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    {["inclusions", "exclusions"].map((key) => {
+                      const items = selectedItinerary[key] || [];
+                      return (
+                        <details
+                          key={key}
+                          className="border-2 border-strong bg-panel shadow-sm"
+                        >
+                          <summary className="cursor-pointer px-3 py-2 font-semibold capitalize hover:bg-hover">
+                            {key} · {items.length}
+                          </summary>
+                          <ul className="list-disc border-t border-line px-8 py-3 text-sm text-muted">
+                            {items.length ? (
+                              items.map((item: string) => (
+                                <li key={item}>{item}</li>
+                              ))
+                            ) : (
+                              <li>None listed</li>
+                            )}
+                          </ul>
+                        </details>
+                      );
+                    })}
+                  </div>
+                  {["terms", "policies"].map((key) => {
+                    const items = selectedItinerary[key] || [];
+                    return (
+                      <details
+                        key={key}
+                        className="border-2 border-strong bg-panel shadow-sm"
+                      >
+                        <summary className="cursor-pointer px-3 py-2 font-semibold hover:bg-hover">
+                          {key === "policies" ? "Privacy policies" : "Terms"} ·{" "}
+                          {items.length}
+                        </summary>
+                        <div className="grid gap-2 border-t border-line p-3">
+                          {items.length ? (
+                            items.map((item: Row) => (
+                              <article
+                                key={item.id}
+                                className="border border-line p-3"
+                              >
+                                <strong>{item.title}</strong>
+                                <p className="mt-1 whitespace-pre-line text-sm text-muted">
+                                  {item.description ||
+                                    "No description provided."}
+                                </p>
+                              </article>
+                            ))
+                          ) : (
+                            <p className="text-sm text-muted">None listed.</p>
+                          )}
+                        </div>
+                      </details>
+                    );
+                  })}
+                  <details className="border-2 border-strong bg-panel shadow-sm">
+                    <summary className="cursor-pointer px-3 py-2 font-semibold hover:bg-hover">
+                      Day-by-day itinerary ·{" "}
+                      {selectedItinerary.days?.length || 0}
+                    </summary>
+                    <div className="grid gap-2 border-t border-line p-3">
+                      {selectedItinerary.days?.length ? (
+                        selectedItinerary.days.map((day: Row) => (
+                          <article
+                            key={day.id}
+                            className="border-l-2 border-primary pl-3"
+                          >
+                            <strong>
+                              Day {day.day_number} ·{" "}
+                              {day.title || "Untitled day"}
+                            </strong>
+                            <p className="text-sm text-muted">
+                              {[day.starting_point, day.ending_point]
+                                .filter(Boolean)
+                                .join(" → ")}{" "}
+                              {day.distance_km != null &&
+                                `${day.distance_km} km`}{" "}
+                              {day.travel_duration}
+                            </p>
+                            <p className="mt-1 whitespace-pre-line text-sm">
+                              {day.description}
+                            </p>
+                          </article>
+                        ))
+                      ) : (
+                        <p className="text-sm text-muted">No days scheduled.</p>
+                      )}
+                    </div>
+                  </details>
+                </div>
+              ) : related.recommendedItineraries?.length ? (
+                <div className="flex gap-3 overflow-x-auto pb-2">
+                  {related.recommendedItineraries.map((item: Row) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className="w-56 shrink-0 border-2 border-strong bg-panel p-2 text-left shadow-sm hover:bg-hover"
+                      onClick={() =>
+                        edit("Assign itinerary", {
+                          ...selected,
+                          itinerary_id: item.id,
+                        })
+                      }
+                    >
+                      <img
+                        className="h-28 w-full object-cover bg-soft"
+                        src={item.cover_image_link || "/summit.jpg"}
+                        alt=""
+                      />
+                      <strong className="mt-2 block">
+                        {item.name || item.slug}
+                      </strong>
+                      <span className="text-xs text-muted">
+                        {money(item.base_price, item.currency)} · {item.matches}{" "}
+                        destination match(es)
+                      </span>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <div className="grid min-h-40 place-items-center border-2 border-strong bg-panel p-3 shadow-sm">
+                  <Link
+                    className="btn btn-primary"
+                    href={`/queries/${selected.id}`}
+                  >
+                    Import itinerary
+                  </Link>
+                </div>
+              )}
+            </section>
+            <section className="grid min-w-0 gap-2">
+              <h3 className="font-semibold">Destinations</h3>
+              <div className="flex gap-3 overflow-x-auto pb-2">
+                {(selected.destinations || []).map((destination: Row) => {
+                  const image =
+                    destination.cover_image_link ||
+                    destination.images_link?.[0];
+                  return (
+                    <article
+                      key={destination.id}
+                      className="w-36 shrink-0 overflow-hidden border border-line"
+                    >
+                      <img
+                        className="h-24 w-full object-cover bg-soft"
+                        src={image || "/summit.jpg"}
+                        alt=""
+                      />
+                      <p className="p-2 text-sm font-medium">
+                        {destination.title || destination.name}
+                      </p>
+                    </article>
+                  );
+                })}
+              </div>
+            </section>
             <Bookings
               key={selected.id}
               id={selected.id}
@@ -453,57 +914,158 @@ export default function Queries() {
                 !selected.deleted_at && allowed(auth, "transports")
               }
             />
-            <Details row={selected} />
-            <ErrorMessage text={detailError} />
-            {related.query?.client && (
-              <>
-                <h3 className="text-[15px] font-semibold tracking-tight">
-                  Client
-                </h3>
-                <Details row={related.query.client} />
-              </>
-            )}
-            {related.query?.itinerary && (
-              <>
-                <h3 className="text-[15px] font-semibold tracking-tight">
-                  Itinerary
-                </h3>
-                <Details row={related.query.itinerary} />
-              </>
-            )}
-            {related.balance && (
-              <>
-                <h3 className="text-[15px] font-semibold tracking-tight">
-                  Current payment summary
-                </h3>
-                <Details row={related.balance} />
-              </>
-            )}
-            {related.payments && (
-              <>
-                <h3 className="text-[15px] font-semibold tracking-tight">
-                  Transaction history
-                </h3>
-                <Table
-                  rows={related.payments}
-                  columns={["payment_no", "type", "amount", "status"]}
-                />
-              </>
-            )}
-            {related.invoices && (
-              <>
-                <h3 className="text-[15px] font-semibold tracking-tight">
-                  Invoices
-                </h3>
-                <Table
-                  rows={related.invoices}
-                  columns={["payment_no", "amount", "due_amount", "created_at"]}
-                  open={(invoice) =>
-                    location.assign(`/invoices?id=${invoice.id}`)
-                  }
-                />
-              </>
-            )}
+            <section className="grid gap-2">
+              <h3 className="font-semibold">Payment details</h3>
+              {canPay(auth) && !selected.deleted_at && (
+                <button
+                  type="button"
+                  className="btn btn-primary justify-self-start"
+                  onClick={() => setPay(true)}
+                >
+                  Record payment
+                </button>
+              )}
+              {related.payments?.length ? (
+                <div className="grid gap-2">
+                  {related.payments.map((payment: Row, index: number) => {
+                    const invoice =
+                      related.invoices?.find(
+                        (item: Row) =>
+                          item.payment_no === payment.payment_no ||
+                          item.payment_id === payment.id,
+                      ) || related.invoices?.[index];
+                    return (
+                      <article
+                        key={payment.id}
+                        className="grid gap-2 border-2 border-strong bg-panel p-3 shadow-sm sm:grid-cols-4 sm:items-center"
+                      >
+                        <div>
+                          <span className="text-xs text-muted">
+                            Payment reference
+                          </span>
+                          <p className="font-semibold">
+                            {payment.payment_no || "—"}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-xs text-muted">Type</span>
+                          <p>{payment.type || "—"}</p>
+                        </div>
+                        <div>
+                          <span className="text-xs text-muted">Amount</span>
+                          <p>
+                            {money(
+                              payment.amount,
+                              payment.currency || selected.currency,
+                            )}
+                          </p>
+                        </div>
+                        <div>
+                          <span className="text-xs text-muted">Status</span>
+                          <div className="flex items-center justify-between gap-2">
+                            <StatusBadge status={payment.status} />
+                            {invoice && (
+                              <button
+                                type="button"
+                                className="btn btn-icon"
+                                aria-label="Download invoice PDF"
+                                title="Download invoice PDF"
+                                onClick={() => {
+                                  void downloadInvoicePdf(invoice).catch(
+                                    (error) => toast(message(error)),
+                                  );
+                                }}
+                              >
+                                <Download size={15} />
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              ) : (
+                <p className="text-sm text-muted">No payments recorded.</p>
+              )}
+            </section>
+            <section className="grid gap-2">
+              <h3 className="font-semibold">Represented by / managed by</h3>
+              <div className="flex items-center gap-3">
+                {representative.image ? (
+                  <img
+                    className="size-10 rounded-full object-cover"
+                    src={representative.image}
+                    alt=""
+                  />
+                ) : (
+                  <span className="grid size-10 shrink-0 place-items-center border-2 border-strong bg-soft font-bold">
+                    {representative.name?.slice(0, 1).toUpperCase() || "?"}
+                  </span>
+                )}
+                <div>
+                  <p className="font-medium">
+                    {representative.name || "No representative assigned"}
+                  </p>
+                  <p className="text-xs text-muted">
+                    {representative.designation || "Team member"} ·{" "}
+                    {representative.phone || "No phone listed"}
+                  </p>
+                </div>
+              </div>
+              {update && !selected.deleted_at && (
+                <button
+                  type="button"
+                  className="btn border-line shadow-none hover:bg-hover justify-self-start"
+                  disabled={preparing}
+                  onClick={() => edit("Assign representative", selected)}
+                >
+                  {selected.assigned_user_name
+                    ? "Update or assign to different user"
+                    : "Assign representative"}
+                </button>
+              )}
+            </section>
+            <section className="grid gap-2 border-t border-line pt-4">
+              <p className="text-xs text-muted">
+                Created at · {display(selected.created_at)}
+              </p>
+              {!selected.deleted_at && (
+                <div className="flex flex-wrap gap-2">
+                  {update && (
+                    <button
+                      type="button"
+                      className="btn bg-panel hover:bg-hover"
+                      disabled={preparing}
+                      onClick={() => edit("Edit details", selected)}
+                    >
+                      Edit details
+                    </button>
+                  )}
+                  {update && selected.status !== "cancelled" && (
+                    <button
+                      type="button"
+                      className="btn bg-panel hover:bg-hover"
+                      disabled={preparing}
+                      onClick={() => setConfirmStatus("cancelled")}
+                    >
+                      Make inactive
+                    </button>
+                  )}
+                  {can(auth, "quaries", "delete") && (
+                    <DeleteRecord
+                      label="query"
+                      name={title(selected)}
+                      remove={() => api.delete(`/quary/delete/${selected.id}`)}
+                      onDeleted={() => {
+                        closeDetails();
+                        reload((n) => n + 1);
+                      }}
+                    />
+                  )}
+                </div>
+              )}
+            </section>
           </div>
         </Popup>
       )}
@@ -517,6 +1079,41 @@ export default function Queries() {
             reload((n) => n + 1);
           }}
         />
+      )}
+      {confirmStatus && selected && (
+        <Popup
+          title="Confirm status change"
+          close={() => {
+            if (!savingStatus) setConfirmStatus("");
+          }}
+        >
+          <div className="grid gap-4">
+            <p>
+              Change status from{" "}
+              <strong className="capitalize">{selected.status}</strong> to{" "}
+              <strong className="capitalize">{confirmStatus}</strong>?
+            </p>
+            <ErrorMessage text={detailError} />
+            <div className="flex justify-end gap-2">
+              <button
+                type="button"
+                className="btn border-line shadow-none hover:bg-hover"
+                disabled={savingStatus}
+                onClick={() => setConfirmStatus("")}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-primary"
+                disabled={savingStatus}
+                onClick={save_status_change}
+              >
+                {savingStatus ? "Saving…" : "Confirm status"}
+              </button>
+            </div>
+          </div>
+        </Popup>
       )}
       {action && (
         <Popup
@@ -545,10 +1142,11 @@ export default function Queries() {
                 {initial.client_name}
               </p>
             )}
-            {action === "Update price" && (
+            {["Update price", "Add discount", "Add tax"].includes(action) && (
               <p className="text-muted col-span-full">
-                With a linked itinerary, the server uses its price. Otherwise
-                enter the subtotal.
+                {initial.itinerary_id
+                  ? "The query uses the assigned itinerary base price. Existing discount and tax values are kept when you change one amount."
+                  : "Existing discount and tax values are kept when you change one amount."}
               </p>
             )}
           </RecordForm>

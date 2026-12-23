@@ -340,7 +340,9 @@ export default function QueryPlanner() {
                       <li key={n} className="relative pb-5">
                         <span className="absolute top-1 -left-[26px] size-3 border-2 border-primary bg-panel" />
                         <div className="mb-2 flex items-center gap-3 text-xs">
-                          <strong className="text-primary-hover">Day {n}</strong>
+                          <strong className="text-primary-hover">
+                            Day {n}
+                          </strong>
                           <span className="text-muted">
                             {displayDate(query.date_from, offset)}
                           </span>

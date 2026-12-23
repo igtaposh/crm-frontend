@@ -13,7 +13,7 @@ import Button from "@/components/Button";
 import Input from "@/components/Input";
 import Popup from "@/components/Popup";
 import ErrorMessage from "@/components/Error";
-import { label, type Row } from "@/constraints/records";
+import { label, money, type Row } from "@/constraints/records";
 import { toast } from "@/redux/provider";
 
 const field = "w-full border border-line bg-panel p-2.5 text-sm text-ink";
@@ -258,53 +258,252 @@ export default function Bookings({
     );
   }
   return (
-    <section className="grid min-w-0 gap-3">
-      <div className="flex flex-wrap items-center gap-2">
-        {canBookHotel && (
-          <Button onClick={() => open("hotel")}>
-            <BedDouble size={16} />
-            Book Hotel
-          </Button>
-        )}
-        {canBookTransport && (
-          <Button onClick={() => open("transport")}>
-            <Bus size={16} />
-            Book Transport
-          </Button>
-        )}
-        <Button
-          variant="ghost"
-          onClick={() => {
-            setError("");
-            void refresh();
-          }}
-        >
-          <RefreshCw size={14} />
-          Refresh
-        </Button>
-      </div>
+    <section className="grid min-w-0 gap-5">
       {!kind && !detail && <ErrorMessage text={error} />}
-      {data.bookings.map((b: Row) => (
-        <button
-          type="button"
-          key={b.id}
-          onClick={() => setDetail(b.id)}
-          className="border border-line p-3 text-left text-sm hover:bg-canvas"
-        >
-          <strong>{b.details.resource.name}</strong>
-          {b.supplier_unavailable && (
-            <small className="ml-1 text-danger">No longer available</small>
-          )}{" "}
-          · <span className="capitalize">{b.status}</span>
-          <p className="mt-1 text-xs text-muted">{b.details.travel}</p>
-        </button>
-      ))}
-      <details>
-        <summary className="cursor-pointer text-sm font-semibold">
-          WhatsApp messages ({data.messages.length})
-        </summary>
-        <div className="mt-3">{history(data.messages)}</div>
-      </details>
+      {["hotel", "transport"].map((type) => {
+        const isHotel = type === "hotel";
+        const bookings = data.bookings.filter(
+          (item: Row) => item.kind === type,
+        );
+        const resources: Row[] = isHotel ? data.hotels : data.vehicles;
+        const destinations = data.destinations || [];
+        const recommended = resources
+          .map((item: Row) => {
+            const matches = isHotel
+              ? destinations.some(
+                  (destination: Row) => destination.id === item.destination_id,
+                )
+              : (item.destination_ids || []).some((id: string) =>
+                  destinations.some(
+                    (destination: Row) => destination.id === id,
+                  ),
+                );
+            return { item, matches };
+          })
+          .sort((a: Row, b: Row) => Number(b.matches) - Number(a.matches));
+
+        return (
+          <section key={type} className="grid min-w-0 gap-2">
+            <h3 className="font-semibold">
+              {isHotel ? "Hotels" : "Transport"}
+            </h3>
+            {bookings.length ? (
+              <div className="flex gap-3 overflow-x-auto pb-2">
+                {bookings.map((booking: Row) => {
+                  const resource = booking.details.resource;
+                  const relatedMessage = data.messages.find(
+                    (item: Row) => item.booking_id === booking.id,
+                  );
+                  const confirmed = [
+                    "confirmed",
+                    "accepted",
+                    "success",
+                    "completed",
+                  ].includes(booking.status);
+                  const response = booking.response || {};
+                  return (
+                    <article
+                      key={booking.id}
+                      className="grid w-72 shrink-0 gap-2 border border-line p-3 text-sm"
+                    >
+                      <div className="grid grid-cols-[4rem_1fr] gap-3">
+                        <img
+                          className="size-16 object-cover bg-soft"
+                          src={
+                            resource.cover_image_link ||
+                            resource.image_link ||
+                            "/summit.jpg"
+                          }
+                          alt=""
+                        />
+                        <div className="min-w-0">
+                          <strong className="block truncate">
+                            {resource.name}
+                          </strong>
+                          <span className="text-xs text-muted">
+                            {isHotel
+                              ? resource.phone || "No phone listed"
+                              : [resource.vehicle_type, resource.vehicle_number]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                          </span>
+                          <p className="text-xs text-muted">
+                            {resource.location ||
+                              resource.destination_names ||
+                              "Location not listed"}
+                          </p>
+                        </div>
+                      </div>
+                      <p>
+                        <span className="text-muted">Booking status </span>
+                        <strong className="capitalize">{booking.status}</strong>
+                      </p>
+                      <p className="text-xs text-muted">
+                        Start ·{" "}
+                        {booking.details.start_date || booking.details.travel}
+                      </p>
+                      <p className="text-xs">
+                        Price ·{" "}
+                        {resource.base_price != null
+                          ? money(resource.base_price, resource.currency)
+                          : "Not listed"}
+                      </p>
+                      {confirmed && isHotel && (
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <p>
+                            Room ·{" "}
+                            {response.room_number ||
+                              booking.details.room_number ||
+                              "—"}
+                          </p>
+                          <p>
+                            Meal ·{" "}
+                            {response.meal_type ||
+                              booking.details.meal_type ||
+                              "—"}
+                          </p>
+                          <p className="col-span-2">
+                            Room type ·{" "}
+                            {response.room_type ||
+                              booking.details.room_type ||
+                              "—"}
+                          </p>
+                        </div>
+                      )}
+                      {booking.status === "pending" && relatedMessage && (
+                        <Button
+                          variant="outline"
+                          onClick={async () => {
+                            try {
+                              await navigator.clipboard.writeText(
+                                relatedMessage.content,
+                              );
+                              toast("Message copied");
+                            } catch {
+                              toast(
+                                "Clipboard unavailable. Select the message to copy.",
+                              );
+                            }
+                          }}
+                        >
+                          Copy message
+                        </Button>
+                      )}
+                      {isHotel && (
+                        <button
+                          type="button"
+                          className="text-left text-xs text-primary-hover underline"
+                          onClick={() => setDetail(booking.id)}
+                        >
+                          View booking
+                        </button>
+                      )}
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="grid min-h-40 gap-3 border border-line bg-soft p-3">
+                {recommended.length > 0 && (
+                  <div className="flex gap-3 overflow-x-auto pb-1">
+                    {recommended.map(
+                      ({ item, matches }: { item: Row; matches: boolean }) => (
+                        <article
+                          key={item.id}
+                          className="w-48 shrink-0 border border-line bg-panel p-2"
+                        >
+                          <img
+                            className="h-24 w-full object-cover bg-soft"
+                            src={
+                              item.cover_image_link ||
+                              item.image_link ||
+                              "/summit.jpg"
+                            }
+                            alt=""
+                          />
+                          <strong className="mt-2 block truncate text-sm">
+                            {item.name}
+                          </strong>
+                          <p className="text-xs text-muted">
+                            {isHotel
+                              ? item.location ||
+                                item.destination_name ||
+                                (matches
+                                  ? "Destination match"
+                                  : "Other destination")
+                              : [item.vehicle_type, item.vehicle_number]
+                                  .filter(Boolean)
+                                  .join(" · ")}
+                          </p>
+                        </article>
+                      ),
+                    )}
+                  </div>
+                )}
+                {(isHotel ? canBookHotel : canBookTransport) ? (
+                  <Button
+                    className="justify-self-center self-center"
+                    onClick={() => open(type)}
+                  >
+                    {isHotel ? <BedDouble size={16} /> : <Bus size={16} />}
+                    {isHotel ? "Book hotel" : "Book transport"}
+                  </Button>
+                ) : (
+                  <p className="self-center text-center text-sm text-muted">
+                    No booking available.
+                  </p>
+                )}
+              </div>
+            )}
+          </section>
+        );
+      })}
+      <section className="grid gap-2">
+        <h3 className="font-semibold">WhatsApp details</h3>
+        {!data.messages.length && (
+          <p className="text-sm text-muted">No messages sent.</p>
+        )}
+        {data.messages.map((item: Row) => (
+          <article
+            key={item.id}
+            className="grid gap-2 border border-line p-3 text-sm"
+          >
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <strong>{label(item.notification_type)}</strong>
+              <span className="text-xs text-muted">
+                {dateTime(item.sent_at || item.created_at)}
+              </span>
+              <span className="capitalize">{item.status}</span>
+              <details className="ml-auto">
+                <summary className="btn border-line shadow-none hover:bg-hover">
+                  View sent message
+                </summary>
+                <p className="mt-2 whitespace-pre-wrap text-sm">
+                  {item.content}
+                </p>
+                {item.status === "failed" &&
+                  canResend(item.notification_type) && (
+                    <Button loading={busy} onClick={() => retry(item.id)}>
+                      Resend message
+                    </Button>
+                  )}
+              </details>
+            </div>
+          </article>
+        ))}
+        {(!data.messages.length ||
+          data.messages.every((item: Row) => item.status === "failed")) &&
+          (data.client_phone || data.phone) && (
+            <a
+              className="btn btn-primary justify-self-start"
+              href={`https://wa.me/${String(data.client_phone || data.phone).replace(/\D/g, "")}?text=${encodeURIComponent(data.messages[0]?.content || `Hello ${data.client || "there"},`)}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              Send WhatsApp
+            </a>
+          )}
+      </section>
       {booking && (
         <Popup drawer title={d.resource.name} close={() => setDetail("")}>
           <div className="grid gap-4 text-sm">

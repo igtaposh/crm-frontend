@@ -12,7 +12,7 @@ import {
 import { useSearchParams } from "next/navigation";
 import { api, message } from "@/api/base_url";
 import { useAppSelector } from "@/redux/hooks";
-import { can, canPay } from "@/constraints/permissions";
+import { can } from "@/constraints/permissions";
 import { title, money, type Row } from "@/constraints/records";
 import Popup from "@/components/Popup";
 import Details from "@/components/Details";
@@ -21,7 +21,6 @@ import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
-import PaymentForm from "@/components/PaymentForm";
 export default function Payments() {
   const auth = useAppSelector((s) => s.auth!);
   const read = can(auth, "payments", "read");
@@ -34,23 +33,6 @@ export default function Payments() {
     [refresh, reload] = useState(0);
   const filtered = filterRows(rows, filters),
     visible = filtered.slice((page - 1) * 12, page * 12);
-  const [balanceId, setBalanceId] = useState("");
-  const [summary, setSummary] = useState<Row | null>(null);
-  const [summaryError, setSummaryError] = useState("");
-  useEffect(() => {
-    setSummary(null);
-    setSummaryError("");
-    if (!balanceId || !read) return;
-    const controller = new AbortController();
-    api
-      .get(`/payment/all/${balanceId}`, { signal: controller.signal })
-      .then((r) => setSummary(r.data.data))
-      .catch((e) => {
-        if (!controller.signal.aborted) setSummaryError(message(e));
-      });
-    return () => controller.abort();
-  }, [balanceId, read]);
-  const [pay, setPay] = useState(false);
   const [related, setRelated] = useState<Row>({}),
     [detailError, setDetailError] = useState("");
   useEffect(() => {
@@ -119,17 +101,6 @@ export default function Payments() {
         <h1 className="font-semibold tracking-tight text-2xl md:text-[27px]">
           Payments
         </h1>
-        <div className="flex flex-wrap items-center gap-3">
-          {canPay(auth) && (
-            <button
-              type="button"
-              className="btn btn-primary"
-              onClick={() => setPay(true)}
-            >
-              Record payment
-            </button>
-          )}
-        </div>
       </div>
       <ErrorMessage text={error} />
       {read && record_id && !selected && !loading && !error && (
@@ -143,53 +114,6 @@ export default function Payments() {
             Return to list
           </button>
         </div>
-      )}
-      {read && rows.length > 0 && (
-        <section className="min-w-0 panel p-5 shadow-xs grid grid-cols-1 gap-5">
-          <div className="flex flex-wrap items-center gap-3 justify-between">
-            <h2 className="text-lg font-semibold tracking-tight">
-              Query balances
-            </h2>
-            <select
-              className="min-w-0 max-w-full border border-line bg-panel px-3 py-2.5 text-sm font-normal text-ink transition-colors focus:outline-2 focus:outline-offset-1 focus:outline-primary disabled:opacity-60"
-              aria-label="Select a query for balances"
-              value={balanceId}
-              onChange={(e) => setBalanceId(e.target.value)}
-            >
-              <option value="">Select a query</option>
-              {[...new Map(rows.map((r) => [r.quary_id, r])).values()].map(
-                (q) => (
-                  <option key={q.quary_id} value={q.quary_id}>
-                    {q.quary_no}
-                    {q.quary_no_deleted_at
-                      ? " (No longer available)"
-                      : ""} · {q.client_name}
-                    {q.client_name_deleted_at ? " (No longer available)" : ""}
-                  </option>
-                ),
-              )}
-            </select>
-          </div>
-          <ErrorMessage text={summaryError} />
-          {balanceId && !summary && !summaryError && <Skeleton />}
-          {summary && (
-            <div className="grid sm:grid-cols-2 xl:grid-cols-4 gap-4">
-              {[
-                ["Package", "final_amount"],
-                ["Received", "total_credited"],
-                ["Refunded", "total_refunded"],
-                ["Outstanding", "due_amount"],
-              ].map(([caption, key]) => (
-                <div key={key} className="p-4 bg-soft">
-                  <p className="text-muted">{caption}</p>
-                  <strong className="font-semibold tracking-tight text-lg">
-                    {money(summary[key], summary.currency)}
-                  </strong>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
       )}
       {read && rows.length > 0 && (
         <div className="grid sm:grid-cols-2 gap-4">
@@ -358,18 +282,6 @@ export default function Payments() {
             )}
           </div>
         </Popup>
-      )}
-      {pay && (
-        <PaymentForm
-          query={selected || undefined}
-          close={() => setPay(false)}
-          success={() => {
-            setPay(false);
-            setBalanceId("");
-            closeDetails();
-            reload((n) => n + 1);
-          }}
-        />
       )}
     </div>
   );

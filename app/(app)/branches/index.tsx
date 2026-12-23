@@ -15,6 +15,7 @@ import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
+import DeleteRecord from "@/components/DeleteRecord";
 const detailFields: Field[] = [
   { name: "branch_name", required: true },
   { name: "email", type: "email" },
@@ -169,10 +170,7 @@ export default function Branches() {
                     <option key={mode}>{mode}</option>
                   ))}
               </select>
-              <button
-                type="submit"
-                className="btn bg-panel hover:bg-hover"
-              >
+              <button type="submit" className="btn bg-panel hover:bg-hover">
                 Continue
               </button>
             </form>
@@ -226,6 +224,17 @@ export default function Branches() {
         <Popup drawer title={title(selected)} close={() => closeDetails()}>
           <div className="grid min-w-0 grid-cols-1 gap-5">
             <div className="flex flex-wrap items-center gap-3">
+              {can(auth, "branches", "delete") && (
+                <DeleteRecord
+                  label="branch"
+                  name={title(selected)}
+                  remove={() => api.delete(`/branch/delete/${selected.id}`)}
+                  onDeleted={() => {
+                    closeDetails();
+                    reload((n) => n + 1);
+                  }}
+                />
+              )}
               {update && (
                 <button
                   type="button"

@@ -8,10 +8,8 @@ import { toast } from "@/redux/provider";
 import { can } from "@/constraints/permissions";
 import { title, display, money, type Row } from "@/constraints/records";
 import DeleteRecord from "@/components/DeleteRecord";
-import RecordValue from "@/components/RecordValue";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
-import Details from "@/components/Details";
 import Table from "@/components/Table";
 import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
@@ -270,10 +268,7 @@ export default function Itineraries() {
                     <option key={mode}>{mode}</option>
                   ))}
               </select>
-              <button
-                type="submit"
-                className="btn bg-panel hover:bg-hover"
-              >
+              <button type="submit" className="btn bg-panel hover:bg-hover">
                 Continue
               </button>
             </form>
@@ -352,7 +347,7 @@ export default function Itineraries() {
             <Table
               rows={visible}
               columns={[
-                "name",
+                "slug",
                 "destinations",
                 "total_days",
                 "base_price",
@@ -365,9 +360,189 @@ export default function Itineraries() {
         </>
       )}
       {selected && (
-        <Popup drawer title={title(selected)} close={() => closeDetails()}>
+        <Popup
+          drawer
+          title={selected.slug || selected.name}
+          close={() => closeDetails()}
+        >
           <div className="grid min-w-0 grid-cols-1 gap-5">
-            <div className="flex flex-wrap items-center gap-3">
+            <img
+              className="-mx-5 -mt-5 w-[calc(100%+2.5rem)] h-64 object-cover bg-soft sm:-mx-6 sm:-mt-6 sm:w-[calc(100%+3rem)]"
+              src={selected.cover_image_link || "/summit.jpg"}
+              alt={`${selected.slug || selected.name} cover`}
+            />
+            <ErrorMessage text={detailError} />
+            <section className="grid grid-cols-2 gap-3 text-sm">
+              <p>
+                <span className="text-muted">Name</span>
+                <br />
+                <strong>{selected.name || "—"}</strong>
+              </p>
+              <p>
+                <span className="text-muted">Base price</span>
+                <br />
+                <strong>{money(selected.base_price, selected.currency)}</strong>
+              </p>
+              <p>
+                <span className="text-muted">Currency</span>
+                <br />
+                <strong>
+                  {String(selected.currency || "—").toUpperCase()}
+                </strong>
+              </p>
+              <p>
+                <span className="text-muted">Status</span>
+                <br />
+                <StatusBadge status={selected.status} />
+              </p>
+              <p>
+                <span className="text-muted">Updated at</span>
+                <br />
+                <strong>{display(selected.updated_at)}</strong>
+              </p>
+              <p>
+                <span className="text-muted">Created at</span>
+                <br />
+                <strong>{display(selected.created_at)}</strong>
+              </p>
+            </section>
+            <section className="grid gap-2">
+              <h3 className="font-semibold">Destinations</h3>
+              <ol className="grid gap-2">
+                {(selected.destinations || []).map((d: Row) => (
+                  <li key={d.id} className="border-l-2 border-primary pl-3">
+                    <strong>
+                      {d.visit_order}. {d.title || d.name}
+                    </strong>
+                    <p className="text-sm text-muted">
+                      {[d.state, d.country].filter(Boolean).join(", ")}
+                    </p>
+                  </li>
+                ))}
+              </ol>
+            </section>
+            {selected.images_link?.length > 0 && (
+              <section className="grid gap-2">
+                <h3 className="font-semibold">
+                  Gallery images{" "}
+                  <span className="text-sm font-normal text-muted">
+                    Tap an image to view
+                  </span>
+                </h3>
+                <div className="grid grid-cols-2 gap-2">
+                  {selected.images_link.map((url: string) => (
+                    <a key={url} href={url} target="_blank" rel="noreferrer">
+                      <img
+                        className="h-32 w-full object-cover"
+                        src={url}
+                        alt="Itinerary gallery"
+                      />
+                    </a>
+                  ))}
+                </div>
+              </section>
+            )}
+            <section className="grid gap-3 sm:grid-cols-2">
+              {["inclusions", "exclusions"].map((key) => (
+                <details
+                  key={key}
+                  className="border-2 border-strong bg-panel shadow-sm"
+                >
+                  <summary className="cursor-pointer px-3 py-2 font-semibold capitalize hover:bg-hover">
+                    {key} · {(selected[key] || []).length}
+                  </summary>
+                  <ul className="list-disc border-t border-line px-8 py-3 text-sm text-muted">
+                    {(selected[key] || []).length ? (
+                      (selected[key] || []).map((item: string) => (
+                        <li key={item}>{item}</li>
+                      ))
+                    ) : (
+                      <li>None listed</li>
+                    )}
+                  </ul>
+                </details>
+              ))}
+            </section>
+            {["terms", "policies"].map((key) => {
+              const items = related.package?.[key] || [];
+              return (
+                <details
+                  key={key}
+                  className="border-2 border-strong bg-panel shadow-sm"
+                >
+                  <summary className="cursor-pointer px-3 py-2 font-semibold hover:bg-hover">
+                    {key === "policies" ? "Privacy policies" : "Terms"} ·{" "}
+                    {items.length}
+                  </summary>
+                  <div className="grid gap-2 border-t border-line p-3">
+                    {items.length ? (
+                      items.map((item: Row) => (
+                        <details
+                          key={item.id}
+                          className="border border-line p-3"
+                        >
+                          <summary className="cursor-pointer font-medium">
+                            {item.title ||
+                              (key === "policies" ? "Privacy policy" : "Term")}
+                          </summary>
+                          <p className="mt-2 whitespace-pre-line text-sm text-muted">
+                            {item.description || "No description provided."}
+                          </p>
+                        </details>
+                      ))
+                    ) : (
+                      <p className="text-sm text-muted">None listed.</p>
+                    )}
+                  </div>
+                </details>
+              );
+            })}
+            <details className="border-2 border-strong bg-panel shadow-sm">
+              <summary className="cursor-pointer px-3 py-2 font-semibold hover:bg-hover">
+                Day-by-day itinerary · {related.days?.length || 0}
+              </summary>
+              <div className="grid gap-3 border-t border-line p-3">
+                {related.days?.length === 0 && (
+                  <p className="text-muted">No days scheduled.</p>
+                )}
+                {related.days?.map((day: Row) => (
+                  <div className="border-l-2 border-primary pl-4" key={day.id}>
+                    <strong>
+                      Day {day.day_number} · {day.title}
+                    </strong>
+                    <p className="text-muted">
+                      {[day.starting_point, day.ending_point]
+                        .filter(Boolean)
+                        .join(" → ")}{" "}
+                      {day.distance_km != null && `${day.distance_km} km`}{" "}
+                      {day.travel_duration}
+                    </p>
+                    <div className="whitespace-pre-line">{day.description}</div>
+                    {update && (
+                      <button
+                        type="button"
+                        className="btn border-line shadow-none hover:bg-hover mt-2"
+                        onClick={() => edit("Edit day", day)}
+                      >
+                        Edit day
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </details>
+            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
+              {can(auth, "itineraries", "delete") && (
+                <DeleteRecord
+                  label="itinerary"
+                  name={selected.slug || selected.name}
+                  remove={() => api.delete(`/itinerary/delete/${selected.id}`)}
+                  onDeleted={() => {
+                    closeDetails();
+                    reload((n) => n + 1);
+                  }}
+                />
+              )}
               {update && (
                 <button
                   type="button"
@@ -375,17 +550,20 @@ export default function Itineraries() {
                   disabled={preparing}
                   onClick={() => edit("Edit details", selected)}
                 >
-                  Edit details
+                  Update
                 </button>
               )}
-              {update && (
+              {update && selected.status !== "inactive" && (
                 <button
                   type="button"
                   className="btn bg-panel hover:bg-hover"
                   disabled={preparing}
-                  onClick={() => edit("Change status", selected)}
+                  onClick={() => {
+                    setInitial(selected);
+                    setAction("Change status");
+                  }}
                 >
-                  Change status
+                  Make inactive
                 </button>
               )}
               {create && (
@@ -408,84 +586,7 @@ export default function Itineraries() {
                   Add day
                 </button>
               )}
-              {can(auth, "itineraries", "delete") && (
-                <DeleteRecord
-                  label="itinerary"
-                  name={title(selected)}
-                  remove={() => api.delete(`/itinerary/delete/${selected.id}`)}
-                  onDeleted={() => {
-                    closeDetails();
-                    reload((n) => n + 1);
-                  }}
-                />
-              )}
             </div>
-            <Details row={selected} />
-            <ErrorMessage text={detailError} />
-            <h3 className="text-[15px] font-semibold tracking-tight">
-              Destinations
-            </h3>
-            <ol>
-              {selected.destinations.map((d: Row) => (
-                <li key={d.id} className="border-l-2 border-primary pl-4 pb-4">
-                  <strong className="font-semibold tracking-tight">
-                    {d.visit_order} · <RecordValue row={d} field="title" />
-                  </strong>
-                  <p className="text-muted">
-                    {d.state}, {d.country}
-                  </p>
-                </li>
-              ))}
-            </ol>
-            <h3 className="text-[15px] font-semibold tracking-tight">
-              Day-by-day itinerary
-            </h3>
-            {related.days?.length === 0 && (
-              <p className="text-muted">No days scheduled.</p>
-            )}
-            {related.days?.map((day: Row) => (
-              <div className="border-l-2 border-primary pl-4" key={day.id}>
-                <strong className="font-semibold tracking-tight">
-                  Day {day.day_number} · {day.title}
-                </strong>
-                <p className="text-muted">
-                  {[day.starting_point, day.ending_point]
-                    .filter(Boolean)
-                    .join(" → ")}{" "}
-                  {day.distance_km != null && `${day.distance_km} km`}{" "}
-                  {day.travel_duration}
-                </p>
-                <div className="whitespace-pre-line">{day.description}</div>
-                {update && (
-                  <button
-                    type="button"
-                    className="btn border-line shadow-none hover:bg-hover"
-                    onClick={() => edit("Edit day", day)}
-                  >
-                    Edit day
-                  </button>
-                )}
-              </div>
-            ))}
-            {["policies", "terms"].map(
-              (key) =>
-                related.package?.[key]?.length > 0 && (
-                  <section key={key} className="grid gap-3">
-                    <h3 className="font-semibold capitalize">{key}</h3>
-                    {related.package[key].map((item: Row) => (
-                      <div
-                        key={item.id}
-                        className="border border-line p-3"
-                      >
-                        <strong>{item.title}</strong>
-                        <p className="whitespace-pre-line text-sm text-muted">
-                          {item.description}
-                        </p>
-                      </div>
-                    ))}
-                  </section>
-                ),
-            )}
           </div>
         </Popup>
       )}
