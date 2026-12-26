@@ -10,7 +10,7 @@ import { title, type Row } from "@/constraints/records";
 import DeleteRecord from "@/components/DeleteRecord";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
-import Details from "@/components/Details";
+import { PreviewActions, PreviewFields } from "@/components/PreviewFields";
 import Table from "@/components/Table";
 import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
@@ -240,7 +240,31 @@ export default function Operators() {
       {selected && (
         <Popup drawer title={title(selected)} close={() => closeDetails()}>
           <div className="grid min-w-0 grid-cols-1 gap-5">
-            <div className="flex flex-wrap items-center gap-3">
+            <PreviewFields
+              row={selected}
+              fields={[
+                "name",
+                "phone",
+                "email",
+                "address",
+                "description",
+                "status",
+                "created_at",
+              ]}
+            />
+            <ErrorMessage text={detailError} />
+            {related.items && (
+              <>
+                <h3 className="text-[15px] font-semibold tracking-tight">
+                  Associated inventory
+                </h3>
+                <Table
+                  rows={related.items}
+                  columns={["vehicle_name", "base_price", "status"]}
+                />
+              </>
+            )}
+            <PreviewActions>
               {update && (
                 <button
                   type="button"
@@ -272,20 +296,7 @@ export default function Operators() {
                   }}
                 />
               )}
-            </div>
-            <Details row={selected} />
-            <ErrorMessage text={detailError} />
-            {related.items && (
-              <>
-                <h3 className="text-[15px] font-semibold tracking-tight">
-                  Associated inventory
-                </h3>
-                <Table
-                  rows={related.items}
-                  columns={["vehicle_name", "base_price", "status"]}
-                />
-              </>
-            )}
+            </PreviewActions>
           </div>
         </Popup>
       )}

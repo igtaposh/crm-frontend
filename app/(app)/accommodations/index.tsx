@@ -10,7 +10,13 @@ import { title, display, money, type Row } from "@/constraints/records";
 import DeleteRecord from "@/components/DeleteRecord";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
-import Details from "@/components/Details";
+import {
+  PreviewActions,
+  PreviewFields,
+  PreviewImages,
+  PriceWithExpiry,
+  StarRating,
+} from "@/components/PreviewFields";
 import Table from "@/components/Table";
 import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
@@ -20,6 +26,7 @@ import StatusBadge from "@/components/StatusBadge";
 function hotelFields(editing: boolean): Field[] {
   const fields: Field[] = [
     { name: "name", required: true },
+    { name: "address", type: "textarea" },
     { name: "phone" },
     { name: "stars", required: true, type: "number" },
     { name: "cover_image_link", required: true, type: "url" },
@@ -329,7 +336,31 @@ export default function Accommodations() {
       {selected && (
         <Popup drawer title={title(selected)} close={() => closeDetails()}>
           <div className="grid min-w-0 grid-cols-1 gap-5">
-            <div className="flex flex-wrap items-center gap-3">
+            <PreviewImages row={selected} />
+            <PreviewFields
+              row={selected}
+              fields={[
+                "name",
+                "address",
+                "phone",
+                "stars",
+                "base_price",
+                "currency",
+                "status",
+                "created_at",
+                "destination_name",
+                "vendor_name",
+              ]}
+              renderValue={(key, value) => {
+                if (key === "stars") return <StarRating value={value} />;
+                if (key === "base_price")
+                  return <PriceWithExpiry row={selected} />;
+                if (key === "currency" && value)
+                  return String(value).toUpperCase();
+                return undefined;
+              }}
+            />
+            <PreviewActions>
               {update && (
                 <button
                   type="button"
@@ -371,8 +402,7 @@ export default function Accommodations() {
                   }}
                 />
               )}
-            </div>
-            <Details row={selected} />
+            </PreviewActions>
           </div>
         </Popup>
       )}

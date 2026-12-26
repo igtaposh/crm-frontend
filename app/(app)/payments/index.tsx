@@ -15,12 +15,26 @@ import { useAppSelector } from "@/redux/hooks";
 import { can } from "@/constraints/permissions";
 import { title, money, type Row } from "@/constraints/records";
 import Popup from "@/components/Popup";
-import Details from "@/components/Details";
+import { PreviewFields } from "@/components/PreviewFields";
 import Table from "@/components/Table";
 import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
+
+function formatDateTime(value: unknown) {
+  if (!value) return "—";
+  const date = new Date(String(value));
+  if (Number.isNaN(date.getTime())) return String(value);
+  return date.toLocaleString("en-IN", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+  });
+}
 export default function Payments() {
   const auth = useAppSelector((s) => s.auth!);
   const read = can(auth, "payments", "read");
@@ -33,8 +47,10 @@ export default function Payments() {
     [refresh, reload] = useState(0);
   const filtered = filterRows(rows, filters),
     visible = filtered.slice((page - 1) * 12, page * 12);
-  const [related, setRelated] = useState<Row>({}),
-    [detailError, setDetailError] = useState("");
+  const tableRows = visible.map((row) => ({
+    ...row,
+    created_at: formatDateTime(row.created_at),
+  }));
   useEffect(() => {
     if (!read) return;
     if (refresh) setPage(1);
@@ -70,30 +86,6 @@ export default function Payments() {
   function closeDetails() {
     window.history.replaceState(null, "", window.location.pathname);
   }
-
-  useEffect(() => {
-    if (!selected) return;
-    let active = true;
-    setRelated({});
-    setDetailError("");
-
-    async function load_details() {
-      try {
-        const result: Row = {};
-        result.balance = (
-          await api.get(`/payment/all/${selected?.quary_id}`)
-        ).data.data;
-
-        if (active) setRelated(result);
-      } catch (e) {
-        if (active) setDetailError(message(e));
-      }
-    }
-    load_details();
-    return () => {
-      active = false;
-    };
-  }, [selected]);
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5">
@@ -249,7 +241,7 @@ export default function Payments() {
             </div>
           ) : (
             <Table
-              rows={visible}
+              rows={tableRows}
               columns={[
                 "payment_no",
                 "quary_no",
@@ -270,16 +262,30 @@ export default function Payments() {
       {selected && (
         <Popup drawer title={title(selected)} close={() => closeDetails()}>
           <div className="grid min-w-0 grid-cols-1 gap-5">
-            <Details row={selected} />
-            <ErrorMessage text={detailError} />
-            {related.balance && (
-              <>
-                <h3 className="text-[15px] font-semibold tracking-tight">
-                  Current payment summary
-                </h3>
-                <Details row={related.balance} />
-              </>
-            )}
+            <PreviewFields
+              row={selected}
+              fields={[
+                "client_type",
+                "client_name",
+                "payment_method",
+                "amount",
+                "currency",
+                "created_at",
+                "status",
+                "fulfield_by_name",
+              ]}
+              labels={{ client_name: "Name" }}
+              renderValue={(key, value) => {
+                if (key === "currency" && value)
+                  return String(value).toUpperCase();
+                if (key === "payment_method" && value)
+                  return String(value).toUpperCase();
+                if (key === "amount")
+                  return money(value, selected.currency || "INR");
+                if (key === "created_at") return formatDateTime(value);
+                return undefined;
+              }}
+            />
           </div>
         </Popup>
       )}

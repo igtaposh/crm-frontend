@@ -9,6 +9,7 @@ type Props = {
   destinations: Row[];
   selected: string[];
   choose?: (id: string) => void;
+  book?: (item: Row) => void;
 };
 
 export default function Recommendations({
@@ -18,6 +19,7 @@ export default function Recommendations({
   destinations,
   selected,
   choose,
+  book,
 }: Props) {
   const hotel = kind === "hotel";
   const Icon = hotel ? BedDouble : Bus;
@@ -34,7 +36,12 @@ export default function Recommendations({
       const rateValid =
         item.price_valid_from <= query.date_from &&
         item.price_valid_to >= query.date_to;
-      return { item, matches, rateValid, chosen: selected.includes(item.id) };
+      return {
+        item,
+        matches,
+        rateValid,
+        chosen: selected.includes(item.id),
+      };
     })
     .sort(
       (a, b) =>
@@ -107,27 +114,40 @@ export default function Recommendations({
                 )}
               </div>
             </div>
-            {choose ? (
-              <Button
-                variant={chosen ? "secondary" : "outline"}
-                type="button"
-                aria-pressed={chosen}
-                aria-label={`${chosen ? "Remove" : "Add"} ${item.name}`}
-                onClick={() => choose(item.id)}
-                className="px-2.5"
-              >
-                {chosen ? <Check size={16} /> : <Plus size={16} />}
-                <span className="hidden xl:inline">
-                  {chosen ? "Added" : "Add"}
-                </span>
-              </Button>
-            ) : (
-              chosen && (
-                <span className="text-xs font-semibold text-primary-hover">
-                  On query
-                </span>
-              )
-            )}
+            <div className="grid shrink-0 justify-items-end gap-1">
+              {book && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  className="px-2.5 text-xs"
+                  aria-label={`${hotel ? "Book hotel" : "Book transport"}: ${item.name}`}
+                  onClick={() => book(item)}
+                >
+                  Book
+                </Button>
+              )}
+              {choose ? (
+                <Button
+                  variant={chosen ? "secondary" : "outline"}
+                  type="button"
+                  aria-pressed={chosen}
+                  aria-label={`${chosen ? "Remove" : "Add"} ${item.name}`}
+                  onClick={() => choose(item.id)}
+                  className="px-2.5"
+                >
+                  {chosen ? <Check size={16} /> : <Plus size={16} />}
+                  <span className="hidden xl:inline">
+                    {chosen ? "Added" : "Add"}
+                  </span>
+                </Button>
+              ) : (
+                chosen && (
+                  <span className="text-xs font-semibold text-primary-hover">
+                    On query
+                  </span>
+                )
+              )}
+            </div>
           </article>
         ))}
       </div>

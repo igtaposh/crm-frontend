@@ -1,19 +1,19 @@
 import { useEffect, useRef, useState } from "react";
 import { useDispatch } from "react-redux";
 import {
+  Building2,
+  ChevronDown,
+  KeyRound,
+  LogOut,
   PanelLeft,
   Search,
-  Moon,
-  Sun,
-  Bell,
-  ChevronDown,
-  LogOut,
+  SlidersHorizontal,
+  UserRound,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useAppSelector } from "@/redux/hooks";
 import { collapse, mobile } from "@/redux/slices/navigationSlice";
-import { setDark } from "@/redux/slices/themeSlice";
 import { pages } from "@/constraints/navigation";
 import type { Row } from "@/constraints/records";
 import { allowed, can } from "@/constraints/permissions";
@@ -24,7 +24,6 @@ export default function Navbar() {
     path = usePathname(),
     ref = useRef<HTMLElement>(null);
   const auth = useAppSelector((s) => s.auth),
-    theme = useAppSelector((s) => s.theme),
     navigation = useAppSelector((s) => s.navigation),
     [menu, setMenu] = useState(""),
     [search, setSearch] = useState(""),
@@ -178,22 +177,6 @@ export default function Navbar() {
       </div>
       <button
         type="button"
-        className="btn btn-icon"
-        aria-label="Switch theme"
-        onClick={() => dispatch(setDark(!theme.dark))}
-      >
-        {theme.dark ? <Sun size={19} /> : <Moon size={19} />}
-      </button>
-      <button
-        type="button"
-        className="btn btn-icon"
-        aria-label="Notifications"
-        onClick={() => setMenu(menu === "bell" ? "" : "bell")}
-      >
-        <Bell size={19} />
-      </button>
-      <button
-        type="button"
         aria-label="Profile"
         className="transition duration-200 active:scale-[.98] flex items-center gap-3 md:pl-4 md:border-l"
         onClick={() => setMenu(menu === "profile" ? "" : "profile")}
@@ -211,37 +194,48 @@ export default function Navbar() {
         </div>
         <ChevronDown size={15} />
       </button>
-      {menu && menu !== "search" && (
-        <div className="motion-safe:animate-appear absolute top-[65px] right-4 min-w-0 panel p-5 shadow-lg w-60 grid gap-3">
-          {menu === "bell" ? (
-            <p className="text-muted">
-              There’s no notification feed connected.
-            </p>
-          ) : (
-            <>
-              <Link
-                className="transition-colors duration-200"
-                href="/settings"
-                onClick={() => setMenu("")}
-              >
-                Profile & settings
-              </Link>
-              <Link
-                className="transition-colors duration-200"
-                href="/settings#security"
-                onClick={() => setMenu("")}
-              >
-                Change password
-              </Link>
-              <button
-                type="button"
-                className="transition duration-200 active:scale-[.98] flex flex-wrap items-center gap-3 text-danger"
-                onClick={logout}
-              >
-                <LogOut size={16} /> Sign out
-              </button>
-            </>
-          )}
+      {menu === "profile" && (
+        <div className="motion-safe:animate-appear absolute top-[65px] right-4 grid w-64 min-w-0 gap-1 panel p-2 shadow-lg">
+          {[
+            {
+              href: "/settings?tab=general",
+              label: "General",
+              icon: SlidersHorizontal,
+            },
+            {
+              href: "/settings?tab=profile",
+              label: "My profile",
+              icon: UserRound,
+            },
+            {
+              href: "/settings?tab=organization",
+              label: "Organization profile",
+              icon: Building2,
+            },
+            {
+              href: "/settings?tab=security",
+              label: "Password & security",
+              icon: KeyRound,
+            },
+          ].map(({ href, label, icon: Icon }) => (
+            <Link
+              key={href}
+              className="flex items-center gap-2.5 px-3 py-2 text-sm transition-colors duration-200 hover:bg-hover"
+              href={href}
+              onClick={() => setMenu("")}
+            >
+              <Icon size={16} className="text-muted" />
+              {label}
+            </Link>
+          ))}
+          <button
+            type="button"
+            className="mt-1 flex items-center gap-2.5 border-t border-line px-3 py-2 pt-2.5 text-left text-sm text-danger transition duration-200 hover:bg-hover active:scale-[.98]"
+            onClick={logout}
+          >
+            <LogOut size={16} />
+            Sign out
+          </button>
         </div>
       )}
     </header>

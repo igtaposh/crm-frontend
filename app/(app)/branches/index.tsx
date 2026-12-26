@@ -9,7 +9,8 @@ import { can } from "@/constraints/permissions";
 import { title, type Row } from "@/constraints/records";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
-import Details from "@/components/Details";
+import { PreviewActions, PreviewFields } from "@/components/PreviewFields";
+import Button from "@/components/Button";
 import Table from "@/components/Table";
 import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
@@ -51,7 +52,8 @@ export default function Branches() {
     visible = filtered.slice((page - 1) * 12, page * 12);
 
   const [action, setAction] = useState(""),
-    [initial, setInitial] = useState<Row>({});
+    [initial, setInitial] = useState<Row>({}),
+    [makingHeadOffice, setMakingHeadOffice] = useState(false);
   useEffect(() => {
     if (!read) return;
     if (refresh) setPage(1);
@@ -93,6 +95,19 @@ export default function Branches() {
     closeDetails();
     toast("Changes saved");
     reload((n) => n + 1);
+  }
+  async function makeHeadOffice(branch: Row) {
+    setMakingHeadOffice(true);
+    setError("");
+    try {
+      await api.patch(`/branch/update/${branch.id}`, { is_head_office: true });
+      toast("Branch set as head office");
+      reload((n) => n + 1);
+    } catch (err) {
+      setError(message(err));
+    } finally {
+      setMakingHeadOffice(false);
+    }
   }
   const record_id = useSearchParams().get("id");
   const selected = read ? rows.find((row) => row.id === record_id) : undefined;
@@ -223,18 +238,44 @@ export default function Branches() {
       {selected && (
         <Popup drawer title={title(selected)} close={() => closeDetails()}>
           <div className="grid min-w-0 grid-cols-1 gap-5">
-            <div className="flex flex-wrap items-center gap-3">
-              {can(auth, "branches", "delete") && (
-                <DeleteRecord
-                  label="branch"
-                  name={title(selected)}
-                  remove={() => api.delete(`/branch/delete/${selected.id}`)}
-                  onDeleted={() => {
-                    closeDetails();
-                    reload((n) => n + 1);
-                  }}
-                />
-              )}
+            <PreviewFields
+              row={selected}
+              fields={[
+                "branch_name",
+                "email",
+                "phone",
+                "address",
+                "city",
+                "state",
+                "country",
+                "gstin",
+                "is_head_office",
+                "status",
+                "created_at",
+              ]}
+              labels={{ is_head_office: "Head office" }}
+              renderValue={(key, value) => {
+                if (key !== "is_head_office") return undefined;
+                const isHeadOffice = Boolean(value);
+                return (
+                  <span className="inline-flex flex-wrap items-center gap-3">
+                    <span>{isHeadOffice ? "True" : "False"}</span>
+                    {!isHeadOffice && update && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        loading={makingHeadOffice}
+                        disabled={makingHeadOffice}
+                        onClick={() => makeHeadOffice(selected)}
+                      >
+                        Make true
+                      </Button>
+                    )}
+                  </span>
+                );
+              }}
+            />
+            <PreviewActions>
               {update && (
                 <button
                   type="button"
@@ -253,8 +294,18 @@ export default function Branches() {
                   Change status
                 </button>
               )}
-            </div>
-            <Details row={selected} />
+              {can(auth, "branches", "delete") && (
+                <DeleteRecord
+                  label="branch"
+                  name={title(selected)}
+                  remove={() => api.delete(`/branch/delete/${selected.id}`)}
+                  onDeleted={() => {
+                    closeDetails();
+                    reload((n) => n + 1);
+                  }}
+                />
+              )}
+            </PreviewActions>
           </div>
         </Popup>
       )}

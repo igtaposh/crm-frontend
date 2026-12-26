@@ -21,6 +21,8 @@ import DeleteRecord from "@/components/DeleteRecord";
 import Button from "@/components/Button";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
+import Input from "@/components/Input";
+import ProgressBar from "@/components/ProgressBar";
 import Table from "@/components/Table";
 import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
@@ -95,21 +97,18 @@ const tripFields: Field[] = [
 ];
 
 const forms: Record<string, Field[]> = {
-  "Create query": [
-    { name: "client", required: true, type: "uuid" },
-    ...tripFields,
-  ],
+  "Create query": [...tripFields],
   "Edit details": [...tripFields],
   "Change status": [
     {
       name: "status",
       required: true,
-      choices: ["pending", "confirmed", "ongoing", "completed", "cancelled"],
+      choices: ["pending", "draft", "confirmed", "ongoing", "completed", "cancelled"],
     },
   ],
   "Update price": [
     { name: "sub_total", required: true, type: "number" },
-    { name: "currency" },
+    { name: "currency", choices: ["INR", "USD", "EUR", "GBP", "AED"] },
   ],
   "Add discount": [{ name: "discount", required: true, type: "number" }],
   "Add tax": [{ name: "tax_amount", required: true, type: "number" }],
@@ -145,8 +144,58 @@ export default function Queries() {
     [options, setOptions] = useState<Record<string, Row[]>>({}),
     [initial, setInitial] = useState<Row>({}),
     [preparing, setPreparing] = useState(false);
+  const [clientSearch, setClientSearch] = useState("");
+  const [clientEmail, setClientEmail] = useState("");
+  const [clientPhone, setClientPhone] = useState("");
+  const [clientMatches, setClientMatches] = useState<Row[]>([]);
+  const [selectedClient, setSelectedClient] = useState<Row | null>(null);
+  const [searchingClients, setSearchingClients] = useState(false);
+  const [clientSearchError, setClientSearchError] = useState("");
+  const [clientFormError, setClientFormError] = useState("");
+  const [creatingQuery, setCreatingQuery] = useState(false);
   const [related, setRelated] = useState<Row>({}),
     [detailError, setDetailError] = useState("");
+  useEffect(() => {
+    if (
+      action !== "Create query" ||
+      selectedClient ||
+      clientSearch.trim().length < 2
+    ) {
+      setClientMatches([]);
+      setSearchingClients(false);
+      return;
+    }
+
+    let ignoreResult = false;
+    setSearchingClients(true);
+    const timer = setTimeout(async () => {
+      setClientSearchError("");
+      try {
+        const result = await api.get("/client/all/search", {
+          params: { search: clientSearch.trim() },
+        });
+        if (!ignoreResult) {
+          setClientMatches(
+            (result.data.data || []).filter(
+              (client: Row) => client.status === "active",
+            ),
+          );
+        }
+      } catch (err) {
+        if (!ignoreResult) {
+          setClientMatches([]);
+          setClientSearchError(message(err));
+        }
+      } finally {
+        if (!ignoreResult) setSearchingClients(false);
+      }
+    }, 300);
+
+    return () => {
+      ignoreResult = true;
+      clearTimeout(timer);
+    };
+  }, [action, clientSearch, selectedClient]);
   useEffect(() => {
     if (!read) return;
     if (refresh) setPage(1);
@@ -185,6 +234,15 @@ export default function Queries() {
     return () => controller.abort();
   }, [read, refresh, archived]);
   async function edit(mode: string, row: Row = {}) {
+    if (mode === "Create query") {
+      setClientSearch("");
+      setClientEmail("");
+      setClientPhone("");
+      setClientMatches([]);
+      setSelectedClient(null);
+      setClientSearchError("");
+      setClientFormError("");
+    }
     setPreparing(true);
     const choices: Record<string, Row[]> = {};
     const fields = forms[mode].map((f) => f.name);
@@ -222,9 +280,35 @@ export default function Queries() {
       ).toLocaleDateString("en-IN", { month: "long", year: "numeric" });
     }
     if (action === "Create query") {
-      const result = await api.post("/quary/create", body);
-      setAction("");
-      router.push(`/queries/${result.data.data.id}`);
+      if (
+        !selectedClient &&
+        (clientSearch.trim().length < 2 || searchingClients || clientMatches.length > 0)
+      ) {
+        setClientFormError("Choose a matching client or wait for the search to finish.");
+        return;
+      }
+      setCreatingQuery(true);
+      try {
+        let clientId = selectedClient?.id;
+        if (!clientId) {
+          const clientResult = await api.post("/client/create", {
+            client_type: "individual",
+            name: clientSearch.trim(),
+            email: clientEmail.trim() || null,
+            phone: clientPhone.trim() || null,
+          });
+          clientId = clientResult.data.data.id;
+        }
+        const result = await api.post("/quary/create", {
+          ...body,
+          client: clientId,
+        });
+        setAction("");
+        router.push(`/queries/${result.data.data.id}`);
+      } catch (err) {
+        setCreatingQuery(false);
+        throw err;
+      }
       return;
     }
     if (action === "Edit details")
@@ -270,6 +354,11 @@ export default function Queries() {
   }
   const record_id = useSearchParams().get("id");
   const selected = read ? rows.find((row) => row.id === record_id) : undefined;
+  const opensPlanner = Boolean(
+    selected &&
+      !selected.deleted_at &&
+      selected.status === "draft",
+  );
   const selectedItinerary =
     related.itinerary ||
     related.query?.itinerary ||
@@ -320,6 +409,10 @@ export default function Queries() {
           createdUser.phone,
       };
   function open(row: Row) {
+    if (!row.deleted_at && row.status === "draft") {
+      router.push(`/queries/${row.id}`);
+      return;
+    }
     window.history.pushState(null, "", `?id=${row.id}`);
   }
   function closeDetails() {
@@ -327,6 +420,10 @@ export default function Queries() {
   }
 
   useEffect(() => {
+    if (opensPlanner && selected) {
+      router.replace(`/queries/${selected.id}`);
+      return;
+    }
     if (!selected) return;
     let active = true;
     setRelated({});
@@ -396,7 +493,7 @@ export default function Queries() {
     return () => {
       active = false;
     };
-  }, [selected, auth]);
+  }, [selected, auth, opensPlanner, router]);
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5">
@@ -535,7 +632,7 @@ export default function Queries() {
           <Pagination page={page} total={filtered.length} change={setPage} />
         </>
       )}
-      {selected && (
+      {selected && !opensPlanner && (
         <Popup drawer title={selected.quary_no} close={() => closeDetails()}>
           <div className="grid min-w-0 gap-5">
             {selected.deleted_at && (
@@ -907,6 +1004,7 @@ export default function Queries() {
             <Bookings
               key={selected.id}
               id={selected.id}
+              destinations={selected.destinations || []}
               canBookHotel={
                 !selected.deleted_at && allowed(auth, "accommodations")
               }
@@ -1137,6 +1235,97 @@ export default function Queries() {
             save={save_queries}
             cancel={() => setAction("")}
           >
+            {action === "Create query" && creatingQuery && (
+              <div className="col-span-full grid gap-2">
+                <ProgressBar label="Creating query and opening planner" />
+                <p className="text-xs text-muted">
+                  Creating query and opening its planner…
+                </p>
+              </div>
+            )}
+            {action === "Create query" && (
+              <div className="relative col-span-full grid gap-2">
+                <Input
+                  label="Client name"
+                  value={clientSearch}
+                  required
+                  autoComplete="off"
+                  onChange={(event) => {
+                    setClientSearch(event.target.value);
+                    setSelectedClient(null);
+                    setClientEmail("");
+                    setClientPhone("");
+                    setClientFormError("");
+                  }}
+                />
+                {searchingClients && (
+                  <p className="text-xs text-muted">Searching clients…</p>
+                )}
+                {!searchingClients && clientMatches.length > 0 && (
+                  <div className="grid max-h-48 overflow-y-auto border border-line bg-panel">
+                    {clientMatches.map((client) => (
+                      <button
+                        key={client.id}
+                        type="button"
+                        className="border-b border-line px-3 py-2 text-left text-sm hover:bg-hover"
+                        onClick={() => {
+                          setSelectedClient(client);
+                          setClientSearch(client.name);
+                          setClientMatches([]);
+                          setClientFormError("");
+                        }}
+                      >
+                        <span className="block font-medium">{client.name}</span>
+                        {(client.email || client.company_name) && (
+                          <span className="block text-xs text-muted">
+                            {[client.company_name, client.email]
+                              .filter(Boolean)
+                              .join(" · ")}
+                          </span>
+                        )}
+                      </button>
+                    ))}
+                  </div>
+                )}
+                {!searchingClients &&
+                  !selectedClient &&
+                  clientSearch.trim().length >= 2 &&
+                  clientMatches.length === 0 && (
+                    <>
+                      {clientSearchError && (
+                        <p className="text-xs text-danger">{clientSearchError}</p>
+                      )}
+                      <Input
+                        label="Client email"
+                        type="email"
+                        value={clientEmail}
+                        onChange={(event) => {
+                          setClientEmail(event.target.value);
+                          setClientFormError("");
+                        }}
+                      />
+                      <Input
+                        label="Client phone"
+                        type="tel"
+                        value={clientPhone}
+                        onChange={(event) => {
+                          setClientPhone(event.target.value);
+                          setClientFormError("");
+                        }}
+                      />
+                    </>
+                  )}
+                {selectedClient && (
+                  <p className="text-xs text-muted">
+                    Selected {selectedClient.name}
+                    {selectedClient.email ? ` · ${selectedClient.email}` : ""}
+                  </p>
+                )}
+                {clientFormError && (
+                  <p className="text-xs text-danger">{clientFormError}</p>
+                )}
+              </div>
+            )}
             {action === "Edit details" && initial.client_name && (
               <p className="col-span-full text-sm font-medium">
                 {initial.client_name}

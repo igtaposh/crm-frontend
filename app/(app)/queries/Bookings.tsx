@@ -1,5 +1,6 @@
 "use client";
 import { useState, useEffect, useCallback, type FormEvent } from "react";
+import { useSearchParams } from "next/navigation";
 import {
   BedDouble,
   Bus,
@@ -25,13 +26,19 @@ const dateTime = (value: string) =>
 
 export default function Bookings({
   id,
+  destinations,
   canBookHotel,
   canBookTransport,
 }: {
   id: string;
+  destinations: Row[];
   canBookHotel: boolean;
   canBookTransport: boolean;
 }) {
+  const searchParams = useSearchParams();
+  const requestedKind = searchParams.get("book") || "";
+  const requestedResource = searchParams.get("resource") || "";
+  const [bookingLinkHandled, setBookingLinkHandled] = useState(false);
   function canResend(type: string) {
     if (["hotel_request", "hotel_confirmation"].includes(type))
       return canBookHotel;
@@ -44,7 +51,6 @@ export default function Bookings({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [kind, setKind] = useState("");
-  const [destination, setDestination] = useState("");
   const [resource, setResource] = useState("");
   const [start, setStart] = useState("");
   const [end, setEnd] = useState("");
@@ -53,11 +59,33 @@ export default function Bookings({
   const url = `/bookings/${id}`;
   const refresh = useCallback(async () => {
     try {
-      setData((await api.get(url)).data);
+      const bookingData = (await api.get(url)).data;
+      setData(bookingData);
+
+      if (canBookHotel && destinations.length) {
+        try {
+          const hotelLists = await Promise.all(
+            destinations.map((destination) => {
+              const destinationId =
+                destination.id || destination.destination_id;
+              return api.get(`/hotel/all/destination/${destinationId}`);
+            }),
+          );
+          const hotels = hotelLists.flatMap((result) =>
+            result.data.data.map((hotel: Row) => ({
+              ...hotel,
+              destination_id: hotel.destinations,
+            })),
+          );
+          setData({ ...bookingData, hotels });
+        } catch {
+          // Keep the hotels already included in the booking response.
+        }
+      }
     } catch (e) {
       setError(message(e));
     }
-  }, [url]);
+  }, [url, destinations, canBookHotel]);
   useEffect(() => {
     void refresh();
     const timer = setInterval(() => {
@@ -65,6 +93,47 @@ export default function Bookings({
     }, 20000);
     return () => clearInterval(timer);
   }, [refresh]);
+  useEffect(() => {
+    if (
+      !data ||
+      bookingLinkHandled ||
+      !["hotel", "transport"].includes(requestedKind)
+    )
+      return;
+
+    setBookingLinkHandled(true);
+    const canBook =
+      requestedKind === "hotel" ? canBookHotel : canBookTransport;
+    const canStart =
+      data.itinerary_id &&
+      !["cancelled", "completed"].includes(data.status);
+
+    if (!canBook || !canStart || data.booking_error) {
+      setError(
+        data.booking_error ||
+          "Attach an active itinerary and keep the query open before booking.",
+      );
+      return;
+    }
+
+    const services =
+      requestedKind === "hotel" ? data.hotels : data.vehicles;
+    const firstDate =
+      [data.today, data.date_from].filter(Boolean).sort().at(-1) ||
+      data.date_from;
+    setKind(requestedKind);
+    setResource(requestedResource || services[0]?.id || "");
+    setStart(firstDate);
+    setEnd(data.date_to);
+    setRequest(crypto.randomUUID());
+  }, [
+    data,
+    bookingLinkHandled,
+    requestedKind,
+    requestedResource,
+    canBookHotel,
+    canBookTransport,
+  ]);
   if (!data)
     return error ? (
       <ErrorMessage text={error} />
@@ -72,16 +141,15 @@ export default function Bookings({
       <p className="text-muted">Loading bookings…</p>
     );
   const hotel = kind === "hotel";
-  const resources: Row[] = hotel
-    ? data.hotels.filter((h: Row) => h.destination_id === destination)
-    : data.vehicles;
+  const resources: Row[] = hotel ? data.hotels : data.vehicles;
   const selected = resources.find((r) => r.id === resource);
   const nights = (Date.parse(end) - Date.parse(start)) / 86400000;
   const booking = data.bookings.find((b: Row) => b.id === detail);
   const d = booking?.details;
   const earliest = [data.today, data.date_from].filter(Boolean).sort().at(-1);
   const enabled =
-    data.itinerary_id && !["cancelled", "completed"].includes(data.status);
+    data.itinerary_id &&
+    !["cancelled", "completed"].includes(data.status);
   function open(type: string) {
     if (data?.booking_error || !enabled) {
       const action = type === "hotel" ? "book a hotel" : "book transport";
@@ -92,9 +160,6 @@ export default function Bookings({
     }
     setError("");
     setKind(type);
-    setDestination(
-      data?.hotels[0]?.destination_id || data?.destinations[0]?.id || "",
-    );
     setResource(
       type === "hotel"
         ? data?.hotels[0]?.id || ""
@@ -115,7 +180,7 @@ export default function Bookings({
         kind,
         request_id: request,
         resource_id: resource,
-        destination_id: destination,
+        destination_id: selected?.destination_id,
         start_date: start,
         end_date: end,
       });
@@ -588,30 +653,6 @@ export default function Bookings({
                 value={data.adults + data.childs}
               />
             </div>
-            {hotel && (
-              <label>
-                Destination
-                <select
-                  required
-                  className={field}
-                  value={destination}
-                  onChange={(e) => {
-                    setDestination(e.target.value);
-                    setResource(
-                      data.hotels.find(
-                        (h: Row) => h.destination_id === e.target.value,
-                      )?.id || "",
-                    );
-                  }}
-                >
-                  {data.destinations.map((r: Row) => (
-                    <option key={r.id} value={r.id}>
-                      {r.title}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            )}
             <label>
               {hotel ? "Hotel name" : "Vehicle"}
               <select

@@ -10,7 +10,12 @@ import { title, display, money, type Row } from "@/constraints/records";
 import DeleteRecord from "@/components/DeleteRecord";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
-import Details from "@/components/Details";
+import {
+  PreviewActions,
+  PreviewFields,
+  PreviewImages,
+  PriceWithExpiry,
+} from "@/components/PreviewFields";
 import Table from "@/components/Table";
 import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
@@ -339,7 +344,33 @@ export default function Transports() {
       {selected && (
         <Popup drawer title={title(selected)} close={() => closeDetails()}>
           <div className="grid min-w-0 grid-cols-1 gap-5">
-            <div className="flex flex-wrap items-center gap-3">
+            <PreviewImages row={selected} showGallery={false} />
+            <PreviewFields
+              row={selected}
+              fields={[
+                "vehicle_name",
+                "vehicle_type",
+                "vehicle_number",
+                "phone",
+                "base_price",
+                "currency",
+                "status",
+                "created_at",
+              ]}
+              labels={{
+                vehicle_name: "Name",
+                vehicle_type: "Type",
+                vehicle_number: "Number",
+              }}
+              renderValue={(key, value) => {
+                if (key === "base_price")
+                  return <PriceWithExpiry row={selected} />;
+                if (key === "currency" && value)
+                  return String(value).toUpperCase();
+                return undefined;
+              }}
+            />
+            <PreviewActions>
               {update && (
                 <button
                   type="button"
@@ -357,7 +388,7 @@ export default function Transports() {
                   disabled={preparing}
                   onClick={() => edit("Change status", selected)}
                 >
-                  Change status
+                  Update status
                 </button>
               )}
               {update && (
@@ -381,8 +412,7 @@ export default function Transports() {
                   }}
                 />
               )}
-            </div>
-            <Details row={selected} />
+            </PreviewActions>
           </div>
         </Popup>
       )}

@@ -12,7 +12,7 @@ export default function StatusBadge({ status }: { status: string }) {
           status,
         )
       ? "error"
-      : ["pending", "partial", "initiated"].includes(status)
+      : ["pending", "draft", "partial", "initiated"].includes(status)
         ? "warning"
         : "info";
   const variants = {

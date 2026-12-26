@@ -10,7 +10,11 @@ import { title, money, type Row } from "@/constraints/records";
 import DeleteRecord from "@/components/DeleteRecord";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
-import Details from "@/components/Details";
+import {
+  PreviewActions,
+  PreviewFields,
+  PreviewImages,
+} from "@/components/PreviewFields";
 import Table from "@/components/Table";
 import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
@@ -266,7 +270,19 @@ export default function Destinations() {
       {selected && (
         <Popup drawer title={title(selected)} close={() => closeDetails()}>
           <div className="grid min-w-0 grid-cols-1 gap-5">
-            <div className="flex flex-wrap items-center gap-3">
+            <PreviewImages row={selected} />
+            <PreviewFields
+              row={selected}
+              fields={[
+                "title",
+                "state",
+                "country",
+                "description",
+                "status",
+                "created_at",
+              ]}
+            />
+            <PreviewActions>
               {update && (
                 <button
                   type="button"
@@ -298,8 +314,7 @@ export default function Destinations() {
                   }}
                 />
               )}
-            </div>
-            <Details row={selected} />
+            </PreviewActions>
           </div>
         </Popup>
       )}

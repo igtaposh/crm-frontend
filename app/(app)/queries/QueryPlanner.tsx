@@ -1,28 +1,29 @@
 "use client";
 import { useEffect, useState } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import {
-  ArrowLeft,
   CalendarDays,
   Download,
   MapPinned,
   Plus,
-  RefreshCw,
   Users,
 } from "lucide-react";
 import { api, message } from "@/api/base_url";
 import Button from "@/components/Button";
 import ErrorMessage from "@/components/Error";
+import PaymentForm from "@/components/PaymentForm";
 import RecordForm from "@/components/RecordForm";
 import { itineraryFields } from "../itineraries/fields";
 import Popup from "@/components/Popup";
 import Skeleton from "@/components/Skeleton";
+import ProgressBar from "@/components/ProgressBar";
 import StatusBadge from "@/components/StatusBadge";
-import { can } from "@/constraints/permissions";
+import { allowed, can, canPay } from "@/constraints/permissions";
 import type { Row } from "@/constraints/records";
 import { useAppSelector } from "@/redux/hooks";
 import { toast } from "@/redux/provider";
+import PlannerBookingForm from "./PlannerBookingForm";
 import Recommendations from "./Recommendations";
 
 type Plan = {
@@ -53,14 +54,22 @@ function bookingStatus(bookings: Row[], kind: string) {
 
 export default function QueryPlanner() {
   const { id } = useParams<{ id: string }>();
+  const router = useRouter();
   const auth = useAppSelector((s) => s.auth!);
   const [plan, setPlan] = useState<Plan | null>(null);
+  const [itineraryDetails, setItineraryDetails] = useState<Row | null>(null);
+  const [bookingItem, setBookingItem] = useState<{
+    kind: "hotel" | "transport";
+    item: Row;
+  } | null>(null);
   const [error, setError] = useState("");
   const [refresh, reload] = useState(0);
   const [creating, setCreating] = useState(false);
   const [choosing, setChoosing] = useState(false);
   const selecting = creating || choosing;
   const [importing, setImporting] = useState(false);
+  const [askPayment, setAskPayment] = useState(false);
+  const [showPaymentForm, setShowPaymentForm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [pendingId, setPendingId] = useState("");
   const [options, setOptions] = useState<Record<string, Row[]>>({});
@@ -80,6 +89,32 @@ export default function QueryPlanner() {
       });
     return () => controller.abort();
   }, [id, refresh]);
+  useEffect(() => {
+    if (!plan?.query.itinerary_id) {
+      setItineraryDetails(null);
+      return;
+    }
+    let active = true;
+    api
+      .get(`/itinerary/me/${plan.query.itinerary_id}`)
+      .then((result) => {
+        if (!active) return;
+        const data = result.data.data;
+        // The API keeps package fields inside `itinerary` and its sections beside it.
+        setItineraryDetails({
+          ...(data.itinerary || {}),
+          terms: data.terms || [],
+          policies: data.policies || [],
+          days: data.days || [],
+        });
+      })
+      .catch(() => {
+        if (active) setItineraryDetails(null);
+      });
+    return () => {
+      active = false;
+    };
+  }, [plan?.query.itinerary_id]);
   if (!plan)
     return error ? (
       <div className="grid gap-4 p-7">
@@ -89,16 +124,46 @@ export default function QueryPlanner() {
       </div>
     ) : (
       <div className="p-7">
+        <div className="mb-4 grid gap-2">
+          <ProgressBar label="Loading query planner" />
+          <p className="text-xs text-muted">Opening query planner…</p>
+        </div>
         <Skeleton />
       </div>
     );
 
   const { query, bookings, hotels, vehicles, destinations, itineraries } = plan;
-  const editable = query.status === "pending" && can(auth, "quaries", "update");
+  const editable =
+    ["pending", "draft"].includes(query.status) &&
+    can(auth, "quaries", "update");
+  const canDiscard = ["pending", "draft"].includes(query.status);
   const canCreate =
     editable &&
     can(auth, "itineraries", "create") &&
     (auth.user.branch_id || null) === (query.branch_id || null);
+  // Tell the user clearly if a query cannot be booked yet.
+  let bookingBlockedReason = "";
+  if (["cancelled", "completed"].includes(query.status)) {
+    bookingBlockedReason = `This query is ${query.status}. Bookings require an open query.`;
+  } else if (!query.itinerary_id) {
+    bookingBlockedReason = "Assign an itinerary to this query before booking.";
+  } else if (Number(query.adults || 0) + Number(query.childs || 0) === 0) {
+    bookingBlockedReason =
+      "Add at least one traveller to the query before booking.";
+  }
+
+  // Tell the user clearly if a transport vehicle is not linked to this query's route.
+  const isUnlinkedTransport =
+    bookingItem?.kind === "transport" &&
+    bookingItem.item.id !== query.transport_id &&
+    !(bookingItem.item.destination_ids || []).some((destId: string) =>
+      destinations.some((d) => d.id === destId),
+    );
+  const selectedBookingBlockedReason =
+    bookingBlockedReason ||
+    (isUnlinkedTransport
+      ? "This vehicle is not linked to the query's destinations. Assign it to this query or a matching destination before booking."
+      : "");
   const route = destinations.map((d) => d.title).join(" → ");
   const statuses = [
     ["Query", query.status],
@@ -175,18 +240,55 @@ export default function QueryPlanner() {
       setBusy(false);
     }
   }
+  async function saveDraft() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.patch(`/quary/update/status/${id}`, { status: "draft" });
+      toast("Query saved as draft");
+      reload((n) => n + 1);
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function confirmQuery(afterPayment = false) {
+    setBusy(true);
+    setError("");
+    try {
+      await api.patch(`/quary/update/status/${id}`, { status: "confirmed" });
+      setAskPayment(false);
+      setShowPaymentForm(false);
+      toast("Query confirmed");
+      reload((n) => n + 1);
+    } catch (e) {
+      setError(message(e));
+      if (afterPayment) {
+        setShowPaymentForm(false);
+        reload((n) => n + 1);
+      }
+    } finally {
+      setBusy(false);
+    }
+  }
+  async function discard() {
+    setBusy(true);
+    setError("");
+    try {
+      await api.delete(`/quary/discard/${id}`);
+      toast("Query discarded");
+      router.push("/queries");
+    } catch (e) {
+      setError(message(e));
+      setBusy(false);
+    }
+  }
 
   return (
     <div className="flex h-[calc(100dvh-72px)] min-w-0 flex-col overflow-hidden bg-canvas">
       <div className="shrink-0 border-b border-line bg-panel px-4 py-3 lg:px-6">
         <div className="flex items-center gap-3">
-          <Link
-            href="/queries"
-            aria-label="Back to queries"
-            className="border border-line p-2 hover:bg-soft"
-          >
-            <ArrowLeft size={16} />
-          </Link>
           <div className="min-w-0 flex-1">
             <h1 className="truncate text-lg font-semibold">
               {query.client_name} · {route}
@@ -203,22 +305,45 @@ export default function QueryPlanner() {
               </span>
             </div>
           </div>
-          {!selecting && (
-            <Button
-              variant="outline"
-              aria-label="Refresh query"
-              onClick={() => reload((n) => n + 1)}
-            >
-              <RefreshCw size={15} />
-            </Button>
-          )}
-          {can(auth, "quaries", "read") && (
-            <Link
-              className="hidden text-sm font-semibold text-primary-hover sm:block"
-              href={`/queries?id=${id}`}
-            >
-              Query details
-            </Link>
+          {!selecting &&
+            ((editable) ||
+              (canDiscard && can(auth, "quaries", "delete"))) && (
+            <div className="flex shrink-0 gap-2">
+              {canDiscard && can(auth, "quaries", "delete") && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={busy}
+                  onClick={discard}
+                >
+                  Discard
+                </Button>
+              )}
+              {editable && (
+                <>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={saveDraft}
+                  >
+                    Save as draft
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="primary"
+                    loading={busy}
+                    disabled={busy}
+                    onClick={() => {
+                      setError("");
+                      setAskPayment(true);
+                    }}
+                  >
+                    Confirm
+                  </Button>
+                </>
+              )}
+            </div>
           )}
         </div>
         <div className="mt-3 flex gap-5 overflow-x-auto whitespace-nowrap">
@@ -247,7 +372,7 @@ export default function QueryPlanner() {
           </Button>
         ))}
       </nav>
-      <div className="grid min-h-0 flex-1 gap-px bg-line lg:grid-cols-2">
+      <div className="grid min-h-0 flex-1 gap-px bg-line lg:grid-cols-[3fr_1fr]">
         <section
           className={`${tab === "Itinerary" ? "flex" : "hidden"} min-h-0 min-w-0 flex-col bg-canvas lg:flex`}
         >
@@ -258,7 +383,7 @@ export default function QueryPlanner() {
             </span>
           </header>
           {error && !importing && <ErrorMessage text={error} />}
-          {!selecting && editable && (
+          {!selecting && editable && !query.itinerary_id && (
             <div className="flex flex-wrap justify-center gap-2 px-3 pt-5">
               <Button
                 variant="outline"
@@ -270,19 +395,6 @@ export default function QueryPlanner() {
                 <Download size={15} />
                 Import itinerary
               </Button>
-              {query.itinerary_id && (
-                <Button
-                  variant="outline"
-                  onClick={() => {
-                    setChoosing(true);
-                    setHotelIds(linkedHotels);
-                    setVehicle(query.transport_id || "");
-                    setError("");
-                  }}
-                >
-                  Choose hotels & transport
-                </Button>
-              )}
               {canCreate && (
                 <Button disabled={busy} onClick={startNew}>
                   <Plus size={16} />
@@ -327,6 +439,65 @@ export default function QueryPlanner() {
                   </h3>
                   <p className="text-xs text-muted">{route}</p>
                 </div>
+              </div>
+            )}
+            {!creating && itineraryDetails && (
+              <div className="mb-5 grid gap-4">
+                {itineraryDetails.cover_image_link && (
+                  <img
+                    src={itineraryDetails.cover_image_link}
+                    alt={`${itineraryDetails.name || "Itinerary"} cover`}
+                    className="max-h-56 w-full object-cover"
+                  />
+                )}
+                {!!itineraryDetails.images_link?.length && (
+                  <section className="grid gap-2">
+                    <h3 className="text-sm font-semibold">Gallery</h3>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {itineraryDetails.images_link.map((image: string) => (
+                        <img
+                          key={image}
+                          src={image}
+                          alt="Itinerary gallery"
+                          className="h-24 w-full object-cover"
+                        />
+                      ))}
+                    </div>
+                  </section>
+                )}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {["inclusions", "exclusions"].map((key) => (
+                    <section key={key} className="border border-line bg-panel p-3">
+                      <h3 className="mb-2 text-sm font-semibold capitalize">{key}</h3>
+                      {(itineraryDetails[key] || []).length ? (
+                        <ul className="list-inside list-disc text-sm text-muted">
+                          {itineraryDetails[key].map((item: string) => (
+                            <li key={item}>{item}</li>
+                          ))}
+                        </ul>
+                      ) : (
+                        <p className="text-sm text-muted">None listed</p>
+                      )}
+                    </section>
+                  ))}
+                </div>
+                {["terms", "policies"].map((key) => (
+                  <section key={key} className="border border-line bg-panel p-3">
+                    <h3 className="mb-2 text-sm font-semibold capitalize">{key}</h3>
+                    {(itineraryDetails[key] || []).length ? (
+                      <ul className="grid gap-2 text-sm text-muted">
+                        {itineraryDetails[key].map((item: Row) => (
+                          <li key={item.id}>
+                            <strong className="text-ink">{item.title || key}</strong>
+                            {item.description && <p>{item.description}</p>}
+                          </li>
+                        ))}
+                      </ul>
+                    ) : (
+                      <p className="text-sm text-muted">None listed</p>
+                    )}
+                  </section>
+                ))}
               </div>
             )}
             {!creating && (
@@ -425,10 +596,10 @@ export default function QueryPlanner() {
           )}
         </section>
         <div
-          className={`${tab === "Itinerary" ? "hidden" : "grid"} min-h-0 min-w-0 grid-rows-1 gap-px lg:grid lg:grid-rows-2`}
+          className={`${tab === "Itinerary" ? "hidden" : "grid"} min-h-0 min-w-0 grid-rows-2 gap-px lg:grid lg:grid-cols-1`}
         >
           <div
-            className={`${tab === "Hotels" ? "grid" : "hidden"} min-h-0 grid-rows-1 lg:grid`}
+            className={`${tab === "Hotels" ? "grid" : "hidden"} min-h-0 grid-rows-1 lg:order-1 lg:grid`}
           >
             <Recommendations
               kind="hotel"
@@ -436,6 +607,11 @@ export default function QueryPlanner() {
               query={query}
               destinations={destinations}
               selected={selecting ? hotelIds : linkedHotels}
+              book={
+                allowed(auth, "accommodations")
+                  ? (item) => setBookingItem({ kind: "hotel", item })
+                  : undefined
+              }
               choose={
                 selecting && !busy && !pendingId
                   ? (id) =>
@@ -449,7 +625,7 @@ export default function QueryPlanner() {
             />
           </div>
           <div
-            className={`${tab === "Transport" ? "grid" : "hidden"} min-h-0 grid-rows-1 lg:grid`}
+            className={`${tab === "Transport" ? "grid" : "hidden"} min-h-0 grid-rows-1 lg:order-2 lg:grid`}
           >
             <Recommendations
               kind="transport"
@@ -457,6 +633,11 @@ export default function QueryPlanner() {
               query={query}
               destinations={destinations}
               selected={selecting ? [vehicle] : [query.transport_id]}
+              book={
+                allowed(auth, "transports")
+                  ? (item) => setBookingItem({ kind: "transport", item })
+                  : undefined
+              }
               choose={
                 selecting && !busy && !pendingId
                   ? (id) => setVehicle(vehicle === id ? "" : id)
@@ -497,6 +678,82 @@ export default function QueryPlanner() {
             ))}
           </div>
         </Popup>
+      )}
+      {askPayment && (
+        <Popup
+          title="Confirm query"
+          close={() => {
+            if (!busy) setAskPayment(false);
+          }}
+        >
+          <div className="grid gap-4 text-sm">
+            <p className="text-muted">
+              Would you like to add a payment record before confirming{" "}
+              <strong className="text-ink">{query.quary_no}</strong>?
+            </p>
+            {!canPay(auth) && (
+              <p className="text-xs text-muted">
+                You do not have permission to record payments.
+              </p>
+            )}
+            <ErrorMessage text={error} />
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button
+                type="button"
+                variant="ghost"
+                disabled={busy}
+                onClick={() => setAskPayment(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                loading={busy}
+                disabled={busy}
+                onClick={() => confirmQuery()}
+              >
+                {canPay(auth) ? "Confirm without payment" : "Confirm query"}
+              </Button>
+              {canPay(auth) && (
+                <Button
+                  type="button"
+                  variant="primary"
+                  disabled={busy}
+                  onClick={() => {
+                    setAskPayment(false);
+                    setShowPaymentForm(true);
+                  }}
+                >
+                  Add payment
+                </Button>
+              )}
+            </div>
+          </div>
+        </Popup>
+      )}
+      {showPaymentForm && (
+        <PaymentForm
+          query={query}
+          close={() => setShowPaymentForm(false)}
+          success={() => {
+            void confirmQuery(true);
+          }}
+        />
+      )}
+      {bookingItem && (
+        <PlannerBookingForm
+          kind={bookingItem.kind}
+          item={bookingItem.item}
+          query={query}
+          destinations={destinations}
+          blockedReason={selectedBookingBlockedReason}
+          onClose={() => setBookingItem(null)}
+          onSuccess={() => {
+            setBookingItem(null);
+            reload((n) => n + 1);
+          }}
+        />
       )}
     </div>
   );

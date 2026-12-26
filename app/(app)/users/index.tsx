@@ -12,7 +12,7 @@ import { title, type Row } from "@/constraints/records";
 import DeleteRecord from "@/components/DeleteRecord";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
-import Details from "@/components/Details";
+import { PreviewActions, PreviewFields } from "@/components/PreviewFields";
 import Table from "@/components/Table";
 import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
@@ -249,13 +249,57 @@ export default function Users() {
       {selected && (
         <Popup drawer title={title(selected)} close={() => closeDetails()}>
           <div className="grid min-w-0 grid-cols-1 gap-5">
-            <div className="flex flex-wrap items-center gap-3">
+            <PreviewFields
+              row={selected}
+              fields={[
+                "branch_name",
+                "name",
+                "email",
+                "phone",
+                "role",
+                "designation",
+                "status",
+                "last_login_at",
+                "created_at",
+                "creator_name",
+              ]}
+              labels={{ role: "Role & permissions" }}
+              wideFields={["role"]}
+              renderValue={(key, value) => {
+                if (key !== "role") return undefined;
+                const permissions: Row[] = Array.isArray(selected.permissions)
+                  ? selected.permissions
+                  : [];
+                return (
+                  <div className="grid gap-2">
+                    <span>{String(value || "—")}</span>
+                    {permissions.length > 0 ? (
+                      <div className="flex flex-wrap gap-1.5">
+                        {permissions.map((perm) => (
+                          <span
+                            key={`${perm.module}-${perm.action}`}
+                            className="border border-line bg-soft px-2 py-0.5 text-xs font-medium capitalize text-ink"
+                          >
+                            {perm.module}: {perm.action}
+                          </span>
+                        ))}
+                      </div>
+                    ) : (
+                      <span className="text-xs text-muted">
+                        No permissions assigned
+                      </span>
+                    )}
+                  </div>
+                );
+              }}
+            />
+            <PreviewActions>
               {update && selected.id !== auth.user.id && (
                 <Button
                   variant="outline"
                   onClick={() => edit("Change role", selected)}
                 >
-                  Change role
+                  Edit
                 </Button>
               )}
               {update && selected.id !== auth.user.id && (
@@ -279,8 +323,7 @@ export default function Users() {
                   }}
                 />
               )}
-            </div>
-            <Details row={selected} />
+            </PreviewActions>
           </div>
         </Popup>
       )}

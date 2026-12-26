@@ -10,12 +10,32 @@ import { title, type Row } from "@/constraints/records";
 import DeleteRecord from "@/components/DeleteRecord";
 import Popup from "@/components/Popup";
 import RecordForm, { type Field } from "@/components/RecordForm";
-import Details from "@/components/Details";
+import RecordValue from "@/components/RecordValue";
+import StatusBadge from "@/components/StatusBadge";
 import Table from "@/components/Table";
 import Filters, { filterRows } from "@/components/Filters";
 import Pagination from "@/components/Pagination";
 import ErrorMessage from "@/components/Error";
 import Skeleton from "@/components/Skeleton";
+import { label } from "@/constraints/records";
+
+// Fields shown in the client preview drawer, in exact display order.
+const previewFields = [
+  "client_type",
+  "name",
+  "country",
+  "company_name",
+  "email",
+  "phone",
+  "gstin",
+  "address",
+  "city",
+  "state",
+  "notes",
+  "status",
+  "created_at",
+  "creator_name",
+];
 const detailFields: Field[] = [
   {
     name: "client_type",
@@ -58,8 +78,6 @@ export default function Clients() {
 
   const [action, setAction] = useState(""),
     [initial, setInitial] = useState<Row>({});
-  const [related, setRelated] = useState<Row>({}),
-    [detailError, setDetailError] = useState("");
   useEffect(() => {
     if (!read) return;
     if (refresh) setPage(1);
@@ -110,35 +128,6 @@ export default function Clients() {
   function closeDetails() {
     window.history.replaceState(null, "", window.location.pathname);
   }
-
-  useEffect(() => {
-    if (!selected) return;
-    let active = true;
-    setRelated({});
-    setDetailError("");
-    const id = selected.id;
-    async function load_details() {
-      try {
-        const result: Row = {};
-        if (can(auth, "quaries", "read"))
-          result.queries = (await api.get(`/quary/all/${id}`)).data.data;
-        if (can(auth, "invoices", "read"))
-          result.invoices = (await api.get(`/invoice/client/${id}`)).data.data;
-        if (result.queries && can(auth, "payments", "read"))
-          result.payments = (await api.get("/payment/all")).data.data.filter(
-            (p: Row) => result.queries.some((q: Row) => q.id === p.quary_id),
-          );
-
-        if (active) setRelated(result);
-      } catch (e) {
-        if (active) setDetailError(message(e));
-      }
-    }
-    load_details();
-    return () => {
-      active = false;
-    };
-  }, [selected, auth]);
 
   return (
     <div className="grid min-w-0 grid-cols-1 gap-5">
@@ -264,7 +253,30 @@ export default function Clients() {
       {selected && (
         <Popup drawer title={title(selected)} close={() => closeDetails()}>
           <div className="grid min-w-0 grid-cols-1 gap-5">
-            <div className="flex flex-wrap items-center gap-3">
+            <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              {previewFields.map((key) => {
+                const value = selected[key];
+                const isWide =
+                  key === "address" ||
+                  key === "notes" ||
+                  String(value || "").length > 60;
+                return (
+                  <div key={key} className={`min-w-0 ${isWide ? "col-span-full" : ""}`}>
+                    <dt className="mb-1 text-xs text-muted">
+                      {key === "gstin" ? "GSTIN" : label(key)}
+                    </dt>
+                    <dd className="break-words whitespace-pre-line font-medium">
+                      {key === "status" ? (
+                        <StatusBadge status={value} />
+                      ) : (
+                        <RecordValue row={selected} field={key} />
+                      )}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+            <div className="flex flex-wrap items-center gap-3 border-t border-line pt-4">
               {update && (
                 <button
                   type="button"
@@ -295,50 +307,6 @@ export default function Clients() {
                 />
               )}
             </div>
-            <Details row={selected} />
-            <ErrorMessage text={detailError} />
-            {related.queries && (
-              <>
-                <h3 className="text-[15px] font-semibold tracking-tight">
-                  Queries
-                </h3>
-                <Table
-                  rows={related.queries}
-                  columns={[
-                    "quary_no",
-                    "status",
-                    "final_amount",
-                    "payment_status",
-                  ]}
-                  open={(q) => location.assign(`/queries?id=${q.id}`)}
-                />
-              </>
-            )}
-            {related.payments && (
-              <>
-                <h3 className="text-[15px] font-semibold tracking-tight">
-                  Transaction history
-                </h3>
-                <Table
-                  rows={related.payments}
-                  columns={["payment_no", "type", "amount", "status"]}
-                />
-              </>
-            )}
-            {related.invoices && (
-              <>
-                <h3 className="text-[15px] font-semibold tracking-tight">
-                  Invoices
-                </h3>
-                <Table
-                  rows={related.invoices}
-                  columns={["payment_no", "amount", "due_amount", "created_at"]}
-                  open={(invoice) =>
-                    location.assign(`/invoices?id=${invoice.id}`)
-                  }
-                />
-              </>
-            )}
           </div>
         </Popup>
       )}

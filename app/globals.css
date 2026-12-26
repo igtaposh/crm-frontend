@@ -36,6 +36,7 @@
 @theme {
   --animate-appear: appear 200ms ease-out;
   --animate-slide-in: slide-in 220ms ease-out;
+  --animate-query-progress: query-progress 1.4s ease-in-out infinite;
 
   @keyframes appear {
     from {
@@ -46,6 +47,14 @@
   @keyframes slide-in {
     from {
       transform: translateX(100%);
+    }
+  }
+  @keyframes query-progress {
+    from {
+      transform: translateX(-110%);
+    }
+    to {
+      transform: translateX(310%);
     }
   }
 }
@@ -169,4 +178,68 @@ tbody tr:hover {
 ::selection {
   background: var(--selection);
   color: var(--text);
+}
+
+/* Color themes (Amber is the default from constraints/colors.ts). */
+[data-color="blue"] {
+  --primary: #3b82f6;
+  --primary_hover: #1d4ed8;
+  --sidebar_active: #3b82f6;
+  --accent_text: #ffffff;
+}
+.dark[data-color="blue"] {
+  --primary: #60a5fa;
+  --primary_hover: #93c5fd;
+  --sidebar_active: #60a5fa;
+  --accent_text: #0b0d11;
+}
+
+[data-color="emerald"] {
+  --primary: #10b981;
+  --primary_hover: #047857;
+  --sidebar_active: #10b981;
+  --accent_text: #0f172a;
+}
+.dark[data-color="emerald"] {
+  --primary: #34d399;
+  --primary_hover: #6ee7b7;
+  --sidebar_active: #34d399;
+  --accent_text: #0b0d11;
+}
+
+[data-color="violet"] {
+  --primary: #8b5cf6;
+  --primary_hover: #6d28d9;
+  --sidebar_active: #8b5cf6;
+  --accent_text: #ffffff;
+}
+.dark[data-color="violet"] {
+  --primary: #a78bfa;
+  --primary_hover: #c4b5fd;
+  --sidebar_active: #a78bfa;
+  --accent_text: #0b0d11;
+}
+
+[data-color="rose"] {
+  --primary: #f43f5e;
+  --primary_hover: #be123c;
+  --sidebar_active: #f43f5e;
+  --accent_text: #ffffff;
+}
+.dark[data-color="rose"] {
+  --primary: #fb7185;
+  --primary_hover: #fda4af;
+  --sidebar_active: #fb7185;
+  --accent_text: #0b0d11;
+}
+
+/* Font families chosen from Settings -> General. */
+[data-font="inter"] body {
+  font-family: "Inter Variable", "Inter", ui-sans-serif, system-ui, sans-serif;
+}
+[data-font="serif"] body {
+  font-family: Georgia, Cambria, "Times New Roman", Times, serif;
+}
+[data-font="mono"] body {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
